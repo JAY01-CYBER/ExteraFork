@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       gradle_task:
-        description: 'Gradle Task (e.g. assembleAfatRelease, assembleArm64Release, assembleAfatDebug)'
+        description: 'Select Build Task'
         required: true
-        default: 'assembleAfatRelease'
-        type: string
-      build_native_deps:
-        description: 'Build native libs (boringssl/ffmpeg/libvpx) if required'
-        required: false
-        default: false
-        type: boolean
+        default: ':TMessagesProj_AppStandalone:assembleAfatStandalone'
+        type: choice
+        options:
+          - ':TMessagesProj_AppStandalone:assembleAfatStandalone'
+          - ':TMessagesProj_AppStandalone:assembleAfatDebug'
+          - ':TMessagesProj_App:assembleAfatRelease'
+          - ':TMessagesProj_App:assembleAfatDebug'
 
 jobs:
   build:
@@ -37,10 +37,10 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '17'
           distribution: 'temurin'
 
       - name: Set up Python (for plugins-pysdk / Chaquopy)
@@ -51,21 +51,26 @@ jobs:
       - name: Install Native Build Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build yasm nasm cmake pkg-config autoconf automake libtool m4
+          sudo apt-get install -y ninja-build yasm nasm cmake pkg-config
 
-      - name: Setup Android NDK & CMake
+      - name: Setup Android SDK, NDK 27.2 & CMake
         run: |
-          NDK_VER=$(grep -rhoE 'ndkVersion\s*=?\s*["'\''][0-9.]+["'\'']' build.gradle TMessagesProj/build.gradle buildSrc/ 2>/dev/null | head -n 1 | grep -oE '[0-9.]+')
-          if [ -z "$NDK_VER" ]; then
-            NDK_VER="27.2.12479018"
-          fi
-          echo "Installing NDK: $NDK_VER"
+          NDK_VER="27.2.12479018"
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;${NDK_VER}" "cmake;3.22.1"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VER" >> $GITHUB_ENV
-          echo "NDK=$ANDROID_HOME/ndk/$NDK_VER" >> $GITHUB_ENV
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+            "build-tools;36.0.0" \
+            "platforms;android-36" \
+            "platform-tools" \
+            "ndk;${NDK_VER}" \
+            "cmake;3.22.1"
 
-      - name: Remove Maps v2 API & Configure Secrets
+          echo "ANDROID_NDK_VERSION=${NDK_VER}" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_ENV
+          echo "NDK=${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_ENV
+          echo "${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_PATH
+          echo "${ANDROID_HOME}/ndk/${NDK_VER}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Disable Maps v2 API & Configure Secrets
         env:
           APP_ID: ${{ secrets.APP_ID }}
           APP_HASH: ${{ secrets.APP_HASH }}
@@ -78,7 +83,7 @@ jobs:
           # AndroidManifest files se Maps v2 API meta-data hatana
           find . -name "AndroidManifest.xml" -not -path "*/build/*" -type f -exec perl -0777 -i -pe 's/<meta-data\b[^>]*android:name="com\.google\.android\.(maps\.v2|geo)\.API_KEY"[^>]*\/>//gs' {} +
 
-          # local.properties setup (Maps keys ke liye dummy fallback taaki Gradle fail na ho)
+          # local.properties setup
           {
             echo "APP_ID=${APP_ID}"
             echo "APP_HASH=${APP_HASH}"
@@ -98,16 +103,9 @@ jobs:
           # google-services.json decode (agar secret set hai)
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             echo "$GOOGLE_SERVICES_JSON" | base64 -d > TMessagesProj/google-services.json
+            cp TMessagesProj/google-services.json TMessagesProj_App/google-services.json 2>/dev/null || true
+            cp TMessagesProj/google-services.json TMessagesProj_AppStandalone/google-services.json 2>/dev/null || true
           fi
-
-      - name: Build Native Dependencies (Optional)
-        if: ${{ inputs.build_native_deps }}
-        run: |
-          cd TMessagesProj/jni
-          export NINJA_PATH=$(which ninja)
-          [ -f build_boringssl.sh ] && bash build_boringssl.sh
-          [ -f build_ffmpeg_clang.sh ] && bash build_ffmpeg_clang.sh
-          [ -f build_libvpx_clang.sh ] && bash build_libvpx_clang.sh
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -117,11 +115,11 @@ jobs:
           GRADLE_OPTS: "-Xmx6g -Dorg.gradle.daemon=false"
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj:${{ inputs.gradle_task }} --stacktrace
+          ./gradlew --parallel ${{ inputs.gradle_task }} --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ExteraFork-${{ inputs.gradle_task }}
-          path: TMessagesProj/build/outputs/apk/**/*.apk
+          name: ExteraFork-APK
+          path: TMessagesProj_App*/build/outputs/apk/**/*.apk
           if-no-files-found: error
