@@ -10,9 +10,12 @@ on:
         type: choice
         options:
           - ':TMessagesProj_AppStandalone:assembleAfatStandalone'
-          - ':TMessagesProj_AppStandalone:assembleAfatDebug'
+          - ':TMessagesProj_AppStandalone:assembleArm64Standalone'
           - ':TMessagesProj_App:assembleAfatRelease'
-          - ':TMessagesProj_App:assembleAfatDebug'
+          - ':TMessagesProj_App:assembleArm64Release'
+          - ':TMessagesProj:assembleFullArm64Release'
+          - ':TMessagesProj:assembleLiteArm64Release'
+          - ':TMessagesProj:assembleFullAfatRelease'
 
 jobs:
   build:
@@ -53,16 +56,34 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build yasm nasm cmake pkg-config
 
-      - name: Setup Android SDK, NDK 27.2 & CMake
+      - name: Setup Android SDK 37, NDK 29 & CMake 4+
         run: |
-          NDK_VER="27.2.12479018"
+          NDK_VER="29.0.14206865"
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+          # CMake 4.0.0+ check aur install
+          CMAKE_PKG=$($ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list | grep -oE 'cmake;4\.[0-9.]+' | sort -V | tail -n 1)
+          if [ -z "$CMAKE_PKG" ]; then
+            CMAKE_PKG="cmake;3.31.6"
+          fi
+
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
             "build-tools;36.0.0" \
+            "platforms;android-37" \
             "platforms;android-36" \
             "platform-tools" \
             "ndk;${NDK_VER}" \
-            "cmake;3.22.1"
+            "${CMAKE_PKG}" || true
+
+          # Agar sdkmanager me CMake 4.x nahi mila to Ubuntu ka CMake 4.2+ link karna
+          if ! ls -d "$ANDROID_HOME/cmake/4."* >/dev/null 2>&1; then
+            SYS_CMAKE_VER=$(cmake --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+            mkdir -p "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin"
+            ln -sf "$(which cmake)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/cmake"
+            ln -sf "$(which ctest)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/ctest"
+            ln -sf "$(which cpack)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/cpack"
+            ln -sf "$(which ninja)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/ninja"
+          fi
 
           echo "ANDROID_NDK_VERSION=${NDK_VER}" >> $GITHUB_ENV
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_ENV
@@ -70,7 +91,7 @@ jobs:
           echo "${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_PATH
           echo "${ANDROID_HOME}/ndk/${NDK_VER}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
 
-      - name: Disable Maps v2 API & Configure Secrets
+      - name: Configure API_KEYS, Keystore & google-services.json
         env:
           APP_ID: ${{ secrets.APP_ID }}
           APP_HASH: ${{ secrets.APP_HASH }}
@@ -80,32 +101,82 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # AndroidManifest files se Maps v2 API meta-data hatana
-          find . -name "AndroidManifest.xml" -not -path "*/build/*" -type f -exec perl -0777 -i -pe 's/<meta-data\b[^>]*android:name="com\.google\.android\.(maps\.v2|geo)\.API_KEY"[^>]*\/>//gs' {} +
-
-          # local.properties setup
-          {
-            echo "APP_ID=${APP_ID}"
-            echo "APP_HASH=${APP_HASH}"
-            echo "RELEASE_KEY_PASSWORD=${KEY_PASSWORD}"
-            echo "RELEASE_KEY_ALIAS=${KEY_ALIAS}"
-            echo "RELEASE_STORE_PASSWORD=${KEYSTORE_PASSWORD}"
-            echo "MAPS_V2_API=disabled"
-            echo "GOOGLE_MAPS_API_KEY=disabled"
-          } >> local.properties
-
-          # Keystore decode (agar secret set hai)
+          # TMessagesProj/config/exteraGram.jks setup
+          mkdir -p TMessagesProj/config
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p TMessagesProj/config
-            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/release.keystore
+            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exteraGram.jks
+            STORE_PASS="${KEYSTORE_PASSWORD}"
+            ALIAS_NAME="${KEY_ALIAS}"
+            KEY_PASS="${KEY_PASSWORD}"
+          else
+            keytool -genkeypair -v \
+              -keystore TMessagesProj/config/exteraGram.jks \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            STORE_PASS="android"
+            ALIAS_NAME="androiddebugkey"
+            KEY_PASS="android"
           fi
 
-          # google-services.json decode (agar secret set hai)
+          # APP_HASH ko Java BuildConfig String ke liye double quotes me wrap karna
+          CLEAN_HASH="${APP_HASH:-0123456789abcdef0123456789abcdef}"
+          CLEAN_HASH="${CLEAN_HASH//\"/}"
+
+          # Root me API_KEYS file banana (Maps v2 disabled ke saath)
+          cat <<EOF > API_KEYS
+          APP_ID=${APP_ID:-123456}
+          APP_HASH="${CLEAN_HASH}"
+          MAPS_V2_API=disabled
+          SIGNING_KEY_STORE_PASSWORD=${STORE_PASS}
+          SIGNING_KEY_ALIAS=${ALIAS_NAME}
+          SIGNING_KEY_PASSWORD=${KEY_PASS}
+          EOF
+
+          # google-services.json decode ya auto-generate karna
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             echo "$GOOGLE_SERVICES_JSON" | base64 -d > TMessagesProj/google-services.json
-            cp TMessagesProj/google-services.json TMessagesProj_App/google-services.json 2>/dev/null || true
-            cp TMessagesProj/google-services.json TMessagesProj_AppStandalone/google-services.json 2>/dev/null || true
           fi
+
+          python3 - << 'EOF'
+          import json, os
+
+          pkgs = {"com.exteragram.messenger", "org.telegram.messenger", "org.telegram.messenger.beta"}
+          if os.path.exists("gradle.properties"):
+              with open("gradle.properties", "r", encoding="utf-8", errors="ignore") as f:
+                  for line in f:
+                      if line.strip().startswith("APP_PACKAGE="):
+                          base_pkg = line.split("=", 1)[1].strip()
+                          if base_pkg:
+                              pkgs.update({base_pkg, f"{base_pkg}.standalone", f"{base_pkg}.beta"})
+
+          if not os.path.exists("TMessagesProj/google-services.json"):
+              gs = {
+                  "project_info": {
+                      "project_number": "123456789012",
+                      "project_id": "exterafork-build",
+                      "storage_bucket": "exterafork-build.appspot.com"
+                  },
+                  "client": [
+                      {
+                          "client_info": {
+                              "mobilesdk_app_id": f"1:123456789012:android:{i:024x}",
+                              "android_client_info": {"package_name": pkg}
+                          },
+                          "api_key": [{"current_key": "AIzaSyDummyKeyForBuildOnly1234567890"}]
+                      }
+                      for i, pkg in enumerate(sorted(pkgs), 1)
+                  ],
+                  "configuration_version": "1"
+              }
+              with open("TMessagesProj/google-services.json", "w", encoding="utf-8") as f:
+                  json.dump(gs, f, indent=2)
+
+          for mod in ["TMessagesProj_App", "TMessagesProj_AppStandalone", "TMessagesProj_AppHuawei"]:
+              if os.path.isdir(mod):
+                  with open("TMessagesProj/google-services.json", "rb") as src, open(f"{mod}/google-services.json", "wb") as dst:
+                      dst.write(src.read())
+          EOF
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -123,5 +194,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ExteraFork-APK
-          path: TMessagesProj_App*/build/outputs/apk/**/*.apk
+          path: |
+            TMessagesProj/build/outputs/apk/**/*.apk
+            TMessagesProj_App*/build/outputs/apk/**/*.apk
           if-no-files-found: error
