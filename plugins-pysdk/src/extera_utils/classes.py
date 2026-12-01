@@ -1180,7 +1180,7 @@ def class_proxy(clazz, *, fn: Optional[callable] = None, interceptor=None, metho
     if isinstance(interceptor, Base):
         raise ValueError("Managed proxy classes should be passed as a class, not an instance")
 
-    if X.BUILD_VERSION >= 66690:
+    if True:
         return CP.createProxyClass(
             clazz,
             ClassInterceptor(fn, interceptor, **kwargs),
@@ -1525,7 +1525,7 @@ class Base:
             method_specs,
             field_specs,
         ]
-        if X.BUILD_VERSION >= 66690:
+        if True:
             args.append(_normalize_proxy_custom_name(cls.__jproxy_custom_name__) or cls.__name__)
 
         cls.__jproxy_class__ = CP.createProxyClass(*args)
