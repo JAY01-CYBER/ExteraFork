@@ -98,16 +98,18 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # TMessagesProj/config/exteraGram.jks setup
+          # Purani keystore file agar kahin bachi ho to hata dena aur exterafork.jks setup karna
           mkdir -p TMessagesProj/config
+          rm -f TMessagesProj/config/exteraGram.jks TMessagesProj/config/exterafork.jks
+
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exteraGram.jks
+            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exterafork.jks
             STORE_PASS="${KEYSTORE_PASSWORD}"
             ALIAS_NAME="${KEY_ALIAS}"
             KEY_PASS="${KEY_PASSWORD}"
           else
             keytool -genkeypair -v \
-              -keystore TMessagesProj/config/exteraGram.jks \
+              -keystore TMessagesProj/config/exterafork.jks \
               -storepass android -keypass android \
               -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
