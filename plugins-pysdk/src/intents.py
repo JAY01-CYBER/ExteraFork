@@ -10,8 +10,6 @@
 
 import _sdk_version
 _sdk_version.Z.c()
-if _sdk_version.X.BUILD_VERSION < 66999:
-    raise Exception(f"Intents Manager works only on app which version >= 66999 (12.6.4). Current version: {_sdk_version.X.BUILD_VERSION}")
 
 import inspect
 import re
