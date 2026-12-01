@@ -167,7 +167,7 @@ class FilesController:
     @staticproperty
     @staticmethod
     def SUPPORT_ICONS() -> bool:
-        return X.BUILD_VERSION is not None and X.BUILD_VERSION >= 66690
+        return X.BUILD_VERSION is not None
 
     class Place(Enum):
         UNKNOWN = 1
