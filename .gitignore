@@ -12,8 +12,10 @@ API_KEYS
 
 *.hprof
 *.jks
+*.keystore
 *.iml
 *.apk
+TMessagesProj/config/exteraGram.jks
 TMessagesProj/.cxx/
 TMessagesProj/jniRes/
 **/.DS_Store
