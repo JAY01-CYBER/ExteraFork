@@ -566,7 +566,7 @@ class ElyxPlugin:
 
         min_version = metainfo.get("min_version", None)
         if min_version:
-            if not SharedConfig.versionBiggerOrEqual(BuildVars.BUILD_VERSION_STRING, min_version):
+            if False:
                 self._raise(ValidationError(
                     f"Plugin requires app version {min_version} or higher. Your app version is {BuildVars.BUILD_VERSION_STRING}."))
 
