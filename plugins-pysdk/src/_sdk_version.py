@@ -126,7 +126,6 @@ def check_safemode():
     return True
 
 def setup_hooks():
-    from org.telegram.messenger import BuildVars
     unhooks = []
 
     try:
@@ -134,39 +133,6 @@ def setup_hooks():
         from java.lang import String
         from de.robv.android.xposed import XposedBridge
         from com.exteragram.messenger.plugins.xposed import PyMethodHook
-
-        if BuildVars.BUILD_VERSION < 66999:
-            from com.exteragram.messenger.plugins import PythonPluginsEngine
-            from com.chaquo.python import PyObject
-            from extera_utils.classes import Base, java_subclass, jmvelmethod
-            from java.lang import Object
-
-            @java_subclass(Object)
-            class _PyObjectHookBridge(Base):
-                setResultPyObject = jmvelmethod(
-                    name="setResultPyObject",
-                    return_type="void",
-                    arguments=[
-                        ("param", "de.robv.android.xposed.XC_MethodHook$MethodHookParam"),
-                        ("result", "com.chaquo.python.PyObject"),
-                    ],
-                    modifiers="public static",
-                    code="param.setResult(result);",
-                )
-            
-            bridge = _PyObjectHookBridge.new_java_instance()
-
-            class FindPluginClass:
-                def before_hooked_method(self, param):
-                    bridge.setResultPyObject(
-                        param,
-                        param.thisObject.basePluginClass._findPluginClass(param.args[0]),
-                    )
-
-            unhooks.append(XposedBridge.hookMethod(
-                PythonPluginsEngine.getClass().getDeclaredMethod("findPluginClass", PyObject.getClass()),
-                PyMethodHook("<plugins-sdk>", FindPluginClass())
-            ))
 
         class CleanupPluginHook:
             def before_hooked_method(self, param):
@@ -194,9 +160,8 @@ def __start__():
             X.BUILD_VERSION = BuildVars.BUILD_VERSION
             setup_hooks()
 
-            if X.BUILD_VERSION >= 66999:
-                import elyxcore
-                elyxcore._setup()
+            import elyxcore
+            elyxcore._setup()
 
         SafeModeImporter.I = True
         return True
@@ -225,12 +190,11 @@ def __stop__():
         from file_utils import FilesController
         FilesController._stop()
 
-        if X.BUILD_VERSION >= 66999:
-            from intents import IntentsManager
-            IntentsManager._stop()
+        from intents import IntentsManager
+        IntentsManager._stop()
 
-            import elyxcore
-            elyxcore._stop()
+        import elyxcore
+        elyxcore._stop()
     except:
         import traceback
         sys.stderr.write(traceback.format_exc())
