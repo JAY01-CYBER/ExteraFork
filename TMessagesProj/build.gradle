@@ -291,13 +291,12 @@ androidComponents {
         }
 
         def buildTypePrefix = apiFlavorName == "beta" ? "beta-" : ""
-        def formattedDate = new Date().format('yyyyMMdd')
         def abi = abiConfig.containsKey(apiFlavorName) ? abiConfig[apiFlavorName][2] : 'universal'
         def abiVersionCode = abiConfig.containsKey(apiFlavorName) ? abiConfig[apiFlavorName][1] : 9
         def baseVersionCode = android.defaultConfig.versionCode
 
         variant.outputs.each { output ->
-            output.outputFileName.set("ExteraFork-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")
+            output.outputFileName.set("ExteraFork-${appTypeFlavorName}-${buildTypePrefix}${abi}.apk")
             output.versionCode.set(baseVersionCode * (isPmBuild == "true" ? 100 : 10) + abiVersionCode)
         }
     }
