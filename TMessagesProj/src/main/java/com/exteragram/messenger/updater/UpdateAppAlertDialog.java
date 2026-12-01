@@ -286,6 +286,10 @@ public class UpdateAppAlertDialog extends BottomSheet {
     }
 
     protected String getDoneButtonText() {
+        if (UpdaterUtils.isGithubUpdate()) {
+            File ghFile = UpdaterUtils.getGithubApkFile();
+            return (ghFile != null && ghFile.exists()) ? LocaleController.getString(R.string.AppUpdateNow) : LocaleController.getString(R.string.AppUpdateDownloadNow);
+        }
         File path = FileLoader.getInstance(currentAccount).getPathToAttach(SharedConfig.pendingAppUpdate.document, true);
         return path.exists() ? LocaleController.getString(R.string.AppUpdateNow) : LocaleController.getString(R.string.AppUpdateDownloadNow);
     }
@@ -295,6 +299,16 @@ public class UpdateAppAlertDialog extends BottomSheet {
     }
 
     protected void onDone() {
+        if (UpdaterUtils.isGithubUpdate()) {
+            File ghFile = UpdaterUtils.getGithubApkFile();
+            if (ghFile != null && ghFile.exists()) {
+                UpdaterUtils.installGithubUpdate((Activity) getContext());
+            } else {
+                UpdaterUtils.downloadGithubUpdate(accountNum);
+            }
+            dismiss();
+            return;
+        }
         File path = FileLoader.getInstance(currentAccount).getPathToAttach(SharedConfig.pendingAppUpdate.document, true);
         if (path.exists()) {
             ApplicationLoader.applicationLoaderInstance.openApkInstall((Activity) getContext(), SharedConfig.pendingAppUpdate.document);
