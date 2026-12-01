@@ -21,6 +21,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
@@ -37,19 +38,20 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 
-import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.icons.IconManager;
 import com.exteragram.messenger.utils.AppUtils;
-import com.exteragram.messenger.utils.network.RemoteUtils;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.XiaomiUtilities;
@@ -61,105 +63,388 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.StickerImageView;
 import org.telegram.ui.LaunchActivity;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 public class UpdaterUtils {
 
+    private static final String GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/JAY01-CYBER/ExteraFork/releases/latest";
+
     @SuppressLint("StaticFieldLeak")
     private static AlertDialog dialog;
 
+    private static volatile String githubApkUrl;
+    private static volatile String githubApkFileName;
+    private static volatile boolean githubDownloading;
+    private static volatile boolean githubCancelRequested;
+    private static volatile float githubDownloadProgress;
+
+    public static boolean isGithubUpdate() {
+        return !TextUtils.isEmpty(githubApkUrl) && !TextUtils.isEmpty(githubApkFileName);
+    }
+
+    public static boolean isGithubDownloading() {
+        return githubDownloading;
+    }
+
+    public static float getGithubProgress() {
+        return githubDownloadProgress;
+    }
+
+    public static File getGithubApkFile() {
+        if (TextUtils.isEmpty(githubApkFileName)) {
+            return null;
+        }
+        return new File(AndroidUtilities.getCacheDir(), githubApkFileName);
+    }
+
+    public static void cancelGithubDownload() {
+        githubCancelRequested = true;
+    }
+
     public static void getAppUpdate(Utilities.Callback2<TLRPC.TL_help_appUpdate, TLRPC.TL_error> callback) {
-        RemoteUtils.getMessages((res, err) -> {
-            if (err != null || res == null) {
-                callback.run(null, err);
-                return;
-            }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                HttpURLConnection conn = openConnectionWithRedirects(GITHUB_LATEST_RELEASE_API);
+                int code = conn.getResponseCode();
+                if (code != HttpURLConnection.HTTP_OK) {
+                    runCallbackError(callback, "GITHUB_HTTP_" + code);
+                    return;
+                }
 
-            TLRPC.TL_help_appUpdate update = parseUpdateResponse(res);
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line);
+                    }
+                }
 
-            if (update.id > 0) {
-                callback.run(update, null);
-            } else {
-                var error = new TLRPC.TL_error();
-                error.text = "NO_UPDATE_METADATA";
-                callback.run(update, error);
+                JSONObject release = new JSONObject(sb.toString());
+                if (release.optBoolean("draft", false)) {
+                    runCallbackError(callback, "NO_UPDATE_METADATA");
+                    return;
+                }
+
+                String tagName = release.optString("tag_name", "").trim();
+                String remoteVersion = cleanVersion(tagName);
+                String currentVersion = cleanVersion(getCurrentVersionName());
+
+                if (TextUtils.isEmpty(remoteVersion) || !isNewerVersion(remoteVersion, currentVersion)) {
+                    runCallbackError(callback, "NO_UPDATE_METADATA");
+                    return;
+                }
+
+                JSONArray assets = release.optJSONArray("assets");
+                if (assets == null || assets.length() == 0) {
+                    runCallbackError(callback, "NO_APK_ASSET");
+                    return;
+                }
+
+                JSONObject selectedAsset = selectBestApkAsset(assets);
+                if (selectedAsset == null) {
+                    runCallbackError(callback, "NO_APK_ASSET");
+                    return;
+                }
+
+                String expectedFlavor = BuildVars.IS_LITE_VERSION ? "lite" : "full";
+                String assetName = selectedAsset.optString("name", "ExteraFork-" + expectedFlavor + "-arm64-v8a.apk");
+                String downloadUrl = selectedAsset.optString("browser_download_url", "");
+                long assetSize = selectedAsset.optLong("size", 0L);
+
+                if (TextUtils.isEmpty(downloadUrl)) {
+                    runCallbackError(callback, "NO_DOWNLOAD_URL");
+                    return;
+                }
+
+                githubApkUrl = downloadUrl;
+                githubApkFileName = assetName;
+
+                TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+                update.id = Math.abs(tagName.hashCode()) + 1;
+                update.version = remoteVersion;
+                update.can_not_skip = false;
+
+                String body = release.optString("body", "").trim();
+                String releaseTitle = release.optString("name", "").trim();
+                if (!TextUtils.isEmpty(releaseTitle) && !TextUtils.isEmpty(body)) {
+                    update.text = releaseTitle + "\n\n" + body;
+                } else if (!TextUtils.isEmpty(body)) {
+                    update.text = body;
+                } else {
+                    update.text = releaseTitle;
+                }
+
+                TLRPC.TL_document doc = new TLRPC.TL_document();
+                doc.id = update.id;
+                doc.size = assetSize;
+                doc.mime_type = "application/vnd.android.package-archive";
+                TLRPC.TL_documentAttributeFilename fileAttr = new TLRPC.TL_documentAttributeFilename();
+                fileAttr.file_name = assetName;
+                doc.attributes.add(fileAttr);
+
+                update.document = doc;
+                update.flags |= 2;
+
+                AndroidUtilities.runOnUIThread(() -> callback.run(update, null));
+            } catch (Exception e) {
+                FileLog.e(e);
+                runCallbackError(callback, "NO_UPDATE_METADATA");
             }
         });
     }
 
-    private static TLRPC.TL_help_appUpdate parseUpdateResponse(TLRPC.messages_Messages res) {
-        TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+    private static void runCallbackError(Utilities.Callback2<TLRPC.TL_help_appUpdate, TLRPC.TL_error> callback, String text) {
+        TLRPC.TL_error error = new TLRPC.TL_error();
+        error.text = text;
+        AndroidUtilities.runOnUIThread(() -> callback.run(new TLRPC.TL_help_appUpdate(), error));
+    }
 
-        int documentId = -1, stickerId = -1, textId = -1;
+    private static JSONObject selectBestApkAsset(JSONArray assets) {
+        String expectedFlavor = BuildVars.IS_LITE_VERSION ? "lite" : "full";
+        String primaryAbi = (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0) ? Build.SUPPORTED_ABIS[0] : "arm64-v8a";
 
-        for (TLRPC.Message msg : res.messages) {
-            if (!(msg instanceof TLRPC.TL_message)) {
+        JSONObject flavorMatch = null;
+        JSONObject anyApk = null;
+
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) continue;
+            String name = asset.optString("name", "");
+            String lower = name.toLowerCase();
+            if (!lower.endsWith(".apk")) continue;
+            if (anyApk == null) {
+                anyApk = asset;
+            }
+            if (lower.contains(expectedFlavor)) {
+                if (flavorMatch == null) {
+                    flavorMatch = asset;
+                }
+                if (!TextUtils.isEmpty(primaryAbi) && lower.contains(primaryAbi.toLowerCase())) {
+                    return asset;
+                }
+            }
+        }
+        return flavorMatch != null ? flavorMatch : anyApk;
+    }
+
+    private static String getCurrentVersionName() {
+        try {
+            PackageInfo pInfo = ApplicationLoader.applicationContext.getPackageManager()
+                    .getPackageInfo(ApplicationLoader.getApplicationId(), 0);
+            return pInfo.versionName != null ? pInfo.versionName : "0.0.1";
+        } catch (Exception e) {
+            return "0.0.1";
+        }
+    }
+
+    private static String cleanVersion(String v) {
+        if (v == null) return "";
+        v = v.trim();
+        if (v.startsWith("v") || v.startsWith("V")) {
+            v = v.substring(1);
+        }
+        int dash = v.indexOf('-');
+        if (dash > 0) {
+            v = v.substring(0, dash);
+        }
+        return v.trim();
+    }
+
+    private static boolean isNewerVersion(String remote, String current) {
+        String[] rParts = remote.split("\\.");
+        String[] cParts = current.split("\\.");
+        int len = Math.max(rParts.length, cParts.length);
+        for (int i = 0; i < len; i++) {
+            int rNum = i < rParts.length ? parseIntSafe(rParts[i]) : 0;
+            int cNum = i < cParts.length ? parseIntSafe(cParts[i]) : 0;
+            if (rNum > cNum) return true;
+            if (rNum < cNum) return false;
+        }
+        return false;
+    }
+
+    private static int parseIntSafe(String s) {
+        try {
+            return Integer.parseInt(s.replaceAll("[^0-9]", ""));
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static HttpURLConnection openConnectionWithRedirects(String urlStr) throws IOException {
+        String currentUrl = urlStr;
+        for (int i = 0; i < 6; i++) {
+            HttpURLConnection conn = (HttpURLConnection) new URL(currentUrl).openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("User-Agent", "ExteraFork-Android");
+            if (currentUrl.contains("api.github.com")) {
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+            }
+            int status = conn.getResponseCode();
+            if (status == HttpURLConnection.HTTP_MOVED_TEMP
+                    || status == HttpURLConnection.HTTP_MOVED_PERM
+                    || status == HttpURLConnection.HTTP_SEE_OTHER
+                    || status == 307
+                    || status == 308) {
+                String location = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (TextUtils.isEmpty(location)) {
+                    throw new IOException("Redirect without Location header");
+                }
+                currentUrl = location;
                 continue;
             }
-            if (msg.message.startsWith("update_test") && BadgesController.INSTANCE.isDeveloper()
-                    || msg.message.startsWith("update_lite_beta") && BuildVars.isBetaApp() && BuildVars.IS_LITE_VERSION
-                    || msg.message.startsWith("update_lite_stable") && !BuildVars.isBetaApp() && BuildVars.IS_LITE_VERSION
-                    || msg.message.startsWith("update_beta") && BuildVars.isBetaApp() && !BuildVars.IS_LITE_VERSION
-                    || msg.message.startsWith("update_stable") && !BuildVars.isBetaApp() && !BuildVars.IS_LITE_VERSION) {
-                String[] split = msg.message.split("\n");
+            return conn;
+        }
+        throw new IOException("Too many redirects");
+    }
 
-                if (split.length < 6) {
-                    continue;
+    public static void downloadGithubUpdate(int account) {
+        if (!isGithubUpdate() || githubDownloading) {
+            return;
+        }
+        File targetFile = getGithubApkFile();
+        if (targetFile == null) {
+            return;
+        }
+        if (targetFile.exists()) {
+            if (LaunchActivity.instance != null) {
+                installGithubUpdate(LaunchActivity.instance);
+            }
+            return;
+        }
+
+        githubDownloading = true;
+        githubCancelRequested = false;
+        githubDownloadProgress = 0f;
+
+        String attachName = SharedConfig.pendingAppUpdate != null && SharedConfig.pendingAppUpdate.document != null
+                ? FileLoader.getAttachFileName(SharedConfig.pendingAppUpdate.document)
+                : githubApkFileName;
+
+        AndroidUtilities.runOnUIThread(() ->
+                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.fileLoadProgressChanged, attachName, 0L, 100L)
+        );
+
+        Utilities.globalQueue.postRunnable(() -> {
+            File tempFile = new File(targetFile.getParentFile(), targetFile.getName() + ".tmp");
+            try {
+                HttpURLConnection conn = openConnectionWithRedirects(githubApkUrl);
+                int code = conn.getResponseCode();
+                if (code != HttpURLConnection.HTTP_OK) {
+                    throw new IOException("HTTP " + code);
                 }
+                long totalBytes = conn.getContentLengthLong();
+                if (totalBytes <= 0 && SharedConfig.pendingAppUpdate != null && SharedConfig.pendingAppUpdate.document != null) {
+                    totalBytes = SharedConfig.pendingAppUpdate.document.size;
+                }
+                final long totalFinal = Math.max(totalBytes, 1L);
 
-                for (String line : split) {
-                    String[] keyValue = line.split("=", 2);
-                    if (keyValue.length == 2) {
-                        String key = keyValue[0].trim();
-                        String value = keyValue[1].trim();
+                try (InputStream in = conn.getInputStream();
+                     FileOutputStream out = new FileOutputStream(tempFile)) {
+                    byte[] buffer = new byte[16384];
+                    long downloaded = 0;
+                    long lastNotifyTime = 0;
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        if (githubCancelRequested) {
+                            throw new IOException("Download cancelled");
+                        }
+                        out.write(buffer, 0, read);
+                        downloaded += read;
+                        githubDownloadProgress = Math.min(1f, downloaded / (float) totalFinal);
 
-                        switch (key) {
-                            case "can_not_skip" ->
-                                    update.can_not_skip = Boolean.parseBoolean(value);
-                            case "version" -> update.version = value;
-                            case "document" -> documentId = Integer.parseInt(value);
-                            case "sticker" -> stickerId = Integer.parseInt(value);
-                            case "text" -> textId = Integer.parseInt(value);
+                        long now = System.currentTimeMillis();
+                        if (now - lastNotifyTime >= 150) {
+                            lastNotifyTime = now;
+                            final long loadedFinal = downloaded;
+                            AndroidUtilities.runOnUIThread(() ->
+                                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.fileLoadProgressChanged, attachName, loadedFinal, totalFinal)
+                            );
                         }
                     }
+                    out.flush();
                 }
-                update.id = msg.id;
-                break;
-            }
-        }
 
-        for (TLRPC.Message msg : res.messages) {
-            if (!(msg instanceof TLRPC.TL_message)) {
-                continue;
-            }
-            if (msg.id == textId) {
-                update.entities = msg.entities;
-                update.text = msg.message;
-                continue;
-            }
-            if (msg.media != null) {
-                TLRPC.Document document = msg.media.getDocument();
-                if (msg.id == documentId && !document.attributes.isEmpty() && document.attributes.get(0).file_name.endsWith(".apk")) {
-                    update.document = document;
-                    update.flags |= 2;
-                    continue;
+                if (targetFile.exists()) {
+                    targetFile.delete();
                 }
-                if (msg.id == stickerId && MessageObject.isStickerDocument(document)) {
-                    update.sticker = document;
-                    update.flags |= 8;
+                if (!tempFile.renameTo(targetFile)) {
+                    throw new IOException("Failed to finalize downloaded APK");
                 }
+
+                githubDownloading = false;
+                githubDownloadProgress = 1f;
+                AndroidUtilities.runOnUIThread(() -> {
+                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.fileLoaded, attachName, targetFile.getAbsolutePath());
+                    if (LaunchActivity.instance != null) {
+                        installGithubUpdate(LaunchActivity.instance);
+                    }
+                });
+            } catch (Exception e) {
+                FileLog.e(e);
+                if (tempFile.exists()) {
+                    tempFile.delete();
+                }
+                githubDownloading = false;
+                githubDownloadProgress = 0f;
+                AndroidUtilities.runOnUIThread(() ->
+                        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.fileLoadFailed, attachName, 0)
+                );
             }
+        });
+    }
+
+    public static void installGithubUpdate(Activity context) {
+        if (context == null) {
+            return;
         }
-        return update;
+        File apk = getGithubApkFile();
+        if (apk == null || !apk.exists()) {
+            return;
+        }
+        if (XiaomiUtilities.isMIUI()) {
+            AndroidUtilities.openForView(apk, "install.apk", "application/vnd.android.package-archive", context, null, false);
+            return;
+        }
+        if (dialog != null && dialog.isShowing()) {
+            return;
+        }
+        showInstallDialog(context);
+        Utilities.globalQueue.postRunnable(() -> {
+            var receiver = register(context, () -> {
+                if (dialog != null) {
+                    dialog.dismiss();
+                    dialog = null;
+                }
+            });
+            installApk(context, apk);
+            Intent intent = receiver.waitIntent();
+            if (intent != null) {
+                context.startActivity(intent);
+            }
+        });
     }
 
     public static void installUpdate(Activity context, TLRPC.Document document) {
+        if (isGithubUpdate()) {
+            installGithubUpdate(context);
+            return;
+        }
         if (context == null || document == null) {
             return;
         }
