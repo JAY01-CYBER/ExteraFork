@@ -88,6 +88,18 @@ public class UpdateLayout extends IUpdateLayout {
             if (!SharedConfig.isAppUpdateAvailable()) {
                 return;
             }
+            if (UpdaterUtils.isGithubUpdate()) {
+                if (updateLayoutIcon.getIcon() == MediaActionDrawable.ICON_DOWNLOAD) {
+                    UpdaterUtils.downloadGithubUpdate(currentAccount);
+                    updateAppUpdateViews(currentAccount, true);
+                } else if (updateLayoutIcon.getIcon() == MediaActionDrawable.ICON_CANCEL) {
+                    UpdaterUtils.cancelGithubDownload();
+                    updateAppUpdateViews(currentAccount, true);
+                } else {
+                    UpdaterUtils.installGithubUpdate(activity);
+                }
+                return;
+            }
             if (updateLayoutIcon.getIcon() == MediaActionDrawable.ICON_DOWNLOAD) {
                 FileLoader.getInstance(currentAccount).loadFile(SharedConfig.pendingAppUpdate.document, "update", FileLoader.PRIORITY_NORMAL, 1);
                 updateAppUpdateViews(currentAccount,  true);
@@ -148,17 +160,24 @@ public class UpdateLayout extends IUpdateLayout {
             createUpdateUI(currentAccount);
 
             String fileName = FileLoader.getAttachFileName(SharedConfig.pendingAppUpdate.document);
-            File path = FileLoader.getInstance(currentAccount).getPathToAttach(SharedConfig.pendingAppUpdate.document, true);
+            File path = UpdaterUtils.isGithubUpdate()
+                    ? UpdaterUtils.getGithubApkFile()
+                    : FileLoader.getInstance(currentAccount).getPathToAttach(SharedConfig.pendingAppUpdate.document, true);
             boolean showSize;
-            if (path.exists()) {
+            if (path != null && path.exists()) {
                 updateLayoutIcon.setIcon(MediaActionDrawable.ICON_UPDATE, true, animated);
                 setUpdateText(LocaleController.getString(R.string.AppUpdateNow), animated);
                 showSize = false;
             } else {
-                if (FileLoader.getInstance(currentAccount).isLoadingFile(fileName)) {
+                boolean isLoading = UpdaterUtils.isGithubUpdate()
+                        ? UpdaterUtils.isGithubDownloading()
+                        : FileLoader.getInstance(currentAccount).isLoadingFile(fileName);
+                if (isLoading) {
                     updateLayoutIcon.setIcon(MediaActionDrawable.ICON_CANCEL, true, animated);
                     updateLayoutIcon.setProgress(0, false);
-                    Float p = ImageLoader.getInstance().getFileProgress(fileName);
+                    Float p = UpdaterUtils.isGithubUpdate()
+                            ? UpdaterUtils.getGithubProgress()
+                            : ImageLoader.getInstance().getFileProgress(fileName);
                     setUpdateText(LocaleController.formatString(R.string.AppUpdateDownloading, (int) ((p != null ? p : 0.0f) * 100)), animated);
                     showSize = false;
                 } else {
