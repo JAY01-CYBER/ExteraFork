@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1018270012993",
+    "project_id": "exterafork-3af2d",
+    "storage_bucket": "exterafork-3af2d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1018270012993:android:b6bb0c0961e6973d91d8c0",
+        "android_client_info": {
+          "package_name": "com.jay.exterafork"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9N-ES5wrs2Mo3bvE0RGmR-DmDGFMF8gE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
