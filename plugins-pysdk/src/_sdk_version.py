@@ -117,12 +117,6 @@ def _reset_state():
 
 def check_safemode():
     from com.exteragram.messenger import ExteraConfig
-    from org.telegram.messenger import BuildVars
-
-    if BuildVars.BUILD_VERSION < 65819:
-        sys.meta_path.insert(0, Z)
-        SafeModeImporter.IS_OLD_VERSION = SafeModeImporter.E = True
-        return False
 
     if ExteraConfig.pluginsSafeMode:
         sys.meta_path.insert(0, Z)
@@ -243,3 +237,7 @@ def __stop__():
     finally:
         SafeModeImporter._hooks = []
         _reset_state()
+```[span_4](start_span)[span_4](end_span)
+
+### Agla Kadam
+Is code ko `plugins-pysdk/src/_sdk_version.py` me replace karke naya build banao aur plugin enable karke dekho — kya ab enable ho raha hai ya koi aur error aa raha hai?
