@@ -6,16 +6,13 @@ on:
       gradle_task:
         description: 'Select Build Task'
         required: true
-        default: ':TMessagesProj_AppStandalone:assembleAfatStandalone'
+        default: ':TMessagesProj:assembleFullArm64Release'
         type: choice
         options:
-          - ':TMessagesProj_AppStandalone:assembleAfatStandalone'
-          - ':TMessagesProj_AppStandalone:assembleArm64Standalone'
-          - ':TMessagesProj_App:assembleAfatRelease'
-          - ':TMessagesProj_App:assembleArm64Release'
           - ':TMessagesProj:assembleFullArm64Release'
           - ':TMessagesProj:assembleLiteArm64Release'
           - ':TMessagesProj:assembleFullAfatRelease'
+          - ':TMessagesProj:assembleLiteAfatRelease'
 
 jobs:
   build:
@@ -171,11 +168,6 @@ jobs:
               }
               with open("TMessagesProj/google-services.json", "w", encoding="utf-8") as f:
                   json.dump(gs, f, indent=2)
-
-          for mod in ["TMessagesProj_App", "TMessagesProj_AppStandalone", "TMessagesProj_AppHuawei"]:
-              if os.path.isdir(mod):
-                  with open("TMessagesProj/google-services.json", "rb") as src, open(f"{mod}/google-services.json", "wb") as dst:
-                      dst.write(src.read())
           EOF
 
       - name: Setup Gradle
