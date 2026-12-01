@@ -237,7 +237,3 @@ def __stop__():
     finally:
         SafeModeImporter._hooks = []
         _reset_state()
-```[span_4](start_span)[span_4](end_span)
-
-### Agla Kadam
-Is code ko `plugins-pysdk/src/_sdk_version.py` me replace karke naya build banao aur plugin enable karke dekho — kya ab enable ho raha hai ya koi aur error aa raha hai?
