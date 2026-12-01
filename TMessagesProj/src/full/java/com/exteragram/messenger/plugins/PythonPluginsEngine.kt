@@ -1386,6 +1386,8 @@ class PythonPluginsEngine : PluginsController.PluginsEngine {
                 )
             }
 
+            val appVersion: String? = null
+            /*
             val appVersion = metadataMap["app_version"]
             if (appVersion != null) {
                 val matcher = VERSION_PATTERN.matcher(appVersion)
@@ -1416,6 +1418,7 @@ class PythonPluginsEngine : PluginsController.PluginsEngine {
                     )
                 }
             }
+            */
 
             val sdkVersion = metadataMap["sdk_version"]
             if (sdkVersion != null) {
