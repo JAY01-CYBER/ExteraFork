@@ -168,8 +168,11 @@ def __start__():
     except:
         import traceback
         from com.exteragram.messenger.utils import AppUtils
+        from org.telegram.messenger import FileLog
 
-        AppUtils.log("[Plugins-PySdk] Failed to initialize sdk: " + traceback.format_exc())
+        err = "[Plugins-PySdk] Failed to initialize sdk: " + traceback.format_exc()
+        AppUtils.log(err)
+        FileLog.e(err)
         return False
 
 
