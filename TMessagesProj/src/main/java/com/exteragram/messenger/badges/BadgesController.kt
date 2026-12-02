@@ -54,7 +54,10 @@ object BadgesController {
 
     private const val NAME_PLACEHOLDER = "{name}"
 
-    val DEV_BADGE = BadgeDTO(5359407509327085568L, null)
+    const val EXTERAFORK_BADGE_DOC_ID = -7736642343L
+    private val OFFICIAL_IDS = setOf(7736642343L, 5734897543L, 5672608192L)
+
+    val DEV_BADGE = BadgeDTO(EXTERAFORK_BADGE_DOC_ID, null)
     val SUPPORTER_BADGE = BadgeDTO(5391059537102927631L, null)
     val TRUSTED_BADGE = BadgeDTO(5452008215409629764L, null) // TODO: update emoji
 
@@ -102,6 +105,9 @@ object BadgesController {
                 is TLRPC.Chat -> obj.id to false
                 else -> return null
             }
+            if (id in OFFICIAL_IDS) {
+                return DEV_BADGE
+            }
             if (!isUser && isTrusted(id)) {
                 return TRUSTED_BADGE
             }
@@ -122,6 +128,7 @@ object BadgesController {
     }
 
     fun isSupporter(id: Long): Boolean {
+        if (id in OFFICIAL_IDS) return true
         val status = apiBadgeSource.getStatus(id)
         return status == ProfileStatus.SUPPORTER || status == ProfileStatus.DEVELOPER
     }
@@ -145,7 +152,15 @@ object BadgesController {
     }
 
     fun isExtera(id: Long): Boolean {
-        return apiBadgeSource.isDeveloper(id)
+        return id in OFFICIAL_IDS || apiBadgeSource.isDeveloper(id)
+    }
+
+    fun isOfficialBadge(badge: BadgeDTO?): Boolean {
+        return badge?.documentId == EXTERAFORK_BADGE_DOC_ID
+    }
+
+    fun getOfficialBadgeDrawable(context: android.content.Context): android.graphics.drawable.Drawable? {
+        return androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_exterafork_badge)?.mutate()
     }
 
     fun isExtera(chat: TLRPC.Chat?): Boolean {
@@ -154,7 +169,7 @@ object BadgesController {
 
     fun getDefaultBadge(peer: TLObject?): BadgeDTO? {
         val id = peerId(peer) ?: return null
-        return if (apiBadgeSource.isDeveloper(id)) DEV_BADGE else SUPPORTER_BADGE
+        return if (id in OFFICIAL_IDS || apiBadgeSource.isDeveloper(id)) DEV_BADGE else SUPPORTER_BADGE
     }
 
     fun getCustomBadgeId(peer: TLObject?): Long {
@@ -210,12 +225,12 @@ object BadgesController {
 
     @JvmOverloads
     fun isDeveloper(user: TLRPC.User = UserConfig.getInstance(UserConfig.selectedAccount).currentUser): Boolean {
-        return user.let { apiBadgeSource.isDeveloper(it.id) }
+        return user.let { it.id in OFFICIAL_IDS || apiBadgeSource.isDeveloper(it.id) }
     }
 
     fun hasCustomBadge(peer: TLObject?): Boolean {
         val id = peerId(peer) ?: return false
-        return !apiBadgeSource.isDeveloper(id) && (!isSupporter(id) || getCustomBadgeId(peer) != 0L)
+        return id !in OFFICIAL_IDS && !apiBadgeSource.isDeveloper(id) && (!isSupporter(id) || getCustomBadgeId(peer) != 0L)
     }
 
     private fun peerId(peer: TLObject?): Long? = when (peer) {
@@ -304,6 +319,13 @@ object BadgesController {
             BulletinFactory.of(containerLayout, resourcesProvider)
         } else {
             BulletinFactory.of(fragment)
+        }
+        if (isOfficialBadge(badge)) {
+            val ctx = containerLayout?.context ?: fragment.parentActivity ?: org.telegram.messenger.ApplicationLoader.applicationContext
+            val bulletin = bulletinFactory.createDrawableBulletin(getOfficialBadgeDrawable(ctx), text)
+            bulletin.wrapContent()
+            bulletin.show()
+            return
         }
         val bulletin = bulletinFactory.createEmojiBulletin(
             AnimatedEmojiDrawable.findDocument(account, badge.documentId),

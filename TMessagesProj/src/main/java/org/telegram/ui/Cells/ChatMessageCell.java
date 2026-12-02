@@ -17302,7 +17302,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 } else if (currentNameStatus instanceof Long) {
                     currentNameStatusDrawable.set((long) currentNameStatus, false);
                 } else if (currentNameStatus instanceof BadgeDTO badge) {
-                    currentNameStatusDrawable.set(badge.getDocumentId(), false);
+                    if (BadgesController.INSTANCE.isOfficialBadge(badge)) {
+                        currentNameStatusDrawable.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), false);
+                    } else {
+                        currentNameStatusDrawable.set(badge.getDocumentId(), false);
+                    }
                 } else if (currentNameStatus instanceof Drawable) {
                     currentNameStatusDrawable.set((Drawable) currentNameStatus, false);
                 }

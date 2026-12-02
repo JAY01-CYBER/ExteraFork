@@ -49,7 +49,11 @@ public class StatusBadgeComponent {
             statusDrawable.set(DialogObject.getEmojiStatusDocumentId(user.emoji_status), animated);
             statusDrawable.setColor(colorFilter);
         } else if (badge != null) {
-            statusDrawable.set(badge.getDocumentId(), animated);
+            if (BadgesController.INSTANCE.isOfficialBadge(badge)) {
+                statusDrawable.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(org.telegram.messenger.ApplicationLoader.applicationContext), animated);
+            } else {
+                statusDrawable.set(badge.getDocumentId(), animated);
+            }
             statusDrawable.setColor(colorFilter);
         } else if (user != null && user.premium) {
             statusDrawable.set(PremiumGradient.getInstance().premiumStarDrawableMini, animated);

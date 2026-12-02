@@ -1587,7 +1587,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             drawBadge = true;
                             nameLayoutEllipsizeByGradient = true;
                             emojiStatus.center = LocaleController.isRTL;
-                            emojiStatus.set(badge.getDocumentId(), false);
+                            if (BadgesController.INSTANCE.isOfficialBadge(badge)) { emojiStatus.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), false); } else { emojiStatus.set(badge.getDocumentId(), false); }
                             emojiStatus.setParticles(true, false);
                         } else {
                             drawVerified = !forbidVerified && chat.verified;
@@ -1622,7 +1622,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             } else {
                                 if (canShowBadge) {
                                     drawBadge = true;
-                                    emojiStatus.set(badge.getDocumentId(), false);
+                                    if (BadgesController.INSTANCE.isOfficialBadge(badge)) { emojiStatus.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), false); } else { emojiStatus.set(badge.getDocumentId(), false); }
                                     emojiStatus.setParticles(true, false);
                                 } else {
                                     nameLayoutEllipsizeByGradient = true;
@@ -1632,7 +1632,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             }
                         } else if (canShowBadge) {
                             drawBadge = true;
-                            emojiStatus.set(badge.getDocumentId(), false);
+                            if (BadgesController.INSTANCE.isOfficialBadge(badge)) { emojiStatus.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), false); } else { emojiStatus.set(badge.getDocumentId(), false); }
                             emojiStatus.setParticles(true, false);
                         }
                         if (secondaryBadge != null && canShowBadge && rightStatusOccupied) {
@@ -3633,7 +3633,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                                 emojiStatus.setParticles(DialogObject.isEmojiStatusCollectible(user.emoji_status), animated);
                                 rightStatusOccupied = true;
                             } else if (badge != null && canShowBadge) {
-                                emojiStatus.set(badge.getDocumentId(), animated);
+                                if (BadgesController.INSTANCE.isOfficialBadge(badge)) { emojiStatus.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), animated); } else { emojiStatus.set(badge.getDocumentId(), animated); }
                                 emojiStatus.setParticles(true, animated);
                             }
                             if (secondaryBadge != null && canShowBadge && rightStatusOccupied) {
@@ -3658,7 +3658,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             emojiStatus.setParticles(DialogObject.isEmojiStatusCollectible(chat.emoji_status), animated);
                         } else if (badge != null && !isTopic) {
                             nameLayoutEllipsizeByGradient = true;
-                            emojiStatus.set(badge.getDocumentId(), animated);
+                            if (BadgesController.INSTANCE.isOfficialBadge(badge)) { emojiStatus.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), animated); } else { emojiStatus.set(badge.getDocumentId(), animated); }
                             emojiStatus.setParticles(true, animated);
                         } else {
                             nameLayoutEllipsizeByGradient = true;

@@ -1063,7 +1063,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             rightDrawableIsScamOrVerified = true;
         }
         if (badge != null) {
-            emojiStatusDrawable2.set(badge.getDocumentId(), animated);
+            if (BadgesController.INSTANCE.isOfficialBadge(badge)) {
+                emojiStatusDrawable2.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(ApplicationLoader.applicationContext), animated);
+            } else {
+                emojiStatusDrawable2.set(badge.getDocumentId(), animated);
+            }
             emojiStatusDrawable2.setParticles(true, false);
             emojiStatusDrawable2.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
             if (hasStatus && !statusIcons.isEmpty()) {

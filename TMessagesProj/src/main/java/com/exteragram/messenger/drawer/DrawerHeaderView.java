@@ -362,7 +362,11 @@ public class DrawerHeaderView extends FrameLayout {
             return null;
         }
 
-        exteraBadgeDrawable.set(badge.getDocumentId(), animated);
+        if (BadgesController.INSTANCE.isOfficialBadge(badge)) {
+            exteraBadgeDrawable.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), animated);
+        } else {
+            exteraBadgeDrawable.set(badge.getDocumentId(), animated);
+        }
         exteraBadgeDrawable.setParticles(showParticles, animated);
         exteraBadgeDrawable.setColor(statusColor);
         return exteraBadgeDrawable;

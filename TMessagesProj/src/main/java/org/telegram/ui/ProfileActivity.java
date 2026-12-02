@@ -12053,7 +12053,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 badgeDrawable.attach();
             }
         }
-        badgeDrawable.set(badge.getDocumentId(), animated);
+        if (BadgesController.INSTANCE.isOfficialBadge(badge)) {
+            badgeDrawable.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(ApplicationLoader.applicationContext), animated);
+        } else {
+            badgeDrawable.set(badge.getDocumentId(), animated);
+        }
         badgeDrawable.setParticles(true, animated);
         updateEmojiStatusDrawableColor();
         return badgeDrawable;

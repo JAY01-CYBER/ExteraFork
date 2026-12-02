@@ -766,6 +766,20 @@ public final class BulletinFactory {
         return createEmojiBulletin(MediaDataController.getInstance(UserConfig.selectedAccount).getEmojiAnimatedSticker(emoji), text, button, onButtonClick);
     }
 
+    public Bulletin createDrawableBulletin(android.graphics.drawable.Drawable drawable, CharSequence text) {
+        final Bulletin.LottieLayout layout = new Bulletin.LottieLayout(getContext(), resourcesProvider);
+        if (drawable != null) {
+            drawable = drawable.mutate();
+            drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_undo_infoColor, resourcesProvider), PorterDuff.Mode.SRC_IN));
+            layout.imageView.setImageDrawable(drawable);
+        }
+        layout.textView.setText(text != null && text.toString().contains("**") ? AndroidUtilities.replaceTags(text) : text);
+        layout.textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        layout.textView.setSingleLine(false);
+        layout.textView.setMaxLines(3);
+        return create(layout, Bulletin.DURATION_LONG);
+    }
+
     public Bulletin createEmojiBulletin(TLRPC.Document document, CharSequence text) {
         final Bulletin.LottieLayout layout = new Bulletin.LottieLayout(getContext(), resourcesProvider);
         if (MessageObject.isTextColorEmoji(document)) {

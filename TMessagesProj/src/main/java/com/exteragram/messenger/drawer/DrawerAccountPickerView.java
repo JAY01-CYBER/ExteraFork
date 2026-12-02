@@ -685,7 +685,11 @@ public class DrawerAccountPickerView extends FrameLayout {
                 return null;
             }
 
-            exteraBadgeDrawable.set(badge.getDocumentId(), false);
+            if (BadgesController.INSTANCE.isOfficialBadge(badge)) {
+                exteraBadgeDrawable.set(BadgesController.INSTANCE.getOfficialBadgeDrawable(getContext()), false);
+            } else {
+                exteraBadgeDrawable.set(badge.getDocumentId(), false);
+            }
             exteraBadgeDrawable.setParticles(true, false);
             exteraBadgeDrawable.setColor(statusColor);
             return exteraBadgeDrawable;
