@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <animated-vector
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
@@ -14,15 +15,31 @@
                 android:fillColor="@color/ic_background_monet"
                 android:fillAlpha="0"
                 android:strokeWidth="1"/>
-            <path
-                android:name="splash_icon"
-                android:pathData="M138.5 181.38c7.57 7.57 14.66 20.35 20.05 31.75 3.62 7.66 15.5 7.37 18.18-0.67l27.75-83.19c2.83-8.5-5.25-16.58-13.75-13.74l-83.09 27.74c-8.03 2.69-8.32 14.6-0.65 18.21 11.32 5.34 23.97 12.37 31.5 19.9Z"
-                android:fillColor="@color/ic_foreground_monet"
-                android:fillAlpha="0"
-                android:strokeWidth="1"/>
+            <group
+                android:name="splash_icon_group"
+                android:pivotX="160"
+                android:pivotY="160"
+                android:scaleX="0"
+                android:scaleY="0">
+                <path
+                    android:name="splash_icon"
+                    android:fillColor="@color/ic_foreground_monet"
+                    android:pathData="M215.2,107.2 L100,154 L139.6,167.2 L197.2,124 L151.6,173.2 L187.6,203.2 Z M102.2,194.8 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0 M121.4,214 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0"/>
+                <path
+                    android:name="splash_icon_fold"
+                    android:fillColor="@color/ic_foreground_monet"
+                    android:fillAlpha="0.65"
+                    android:pathData="M139.6,167.2 L146.8,198.4 L161.2,180.4 L151.6,173.2 Z"/>
+                <path
+                    android:name="splash_icon_fork"
+                    android:strokeColor="@color/ic_foreground_monet"
+                    android:strokeWidth="5.3"
+                    android:strokeLineCap="round"
+                    android:pathData="M130,180.4 L115.6,194.8 L108.4,194.8 M139.6,190 L125.2,204.4 L125.2,211.6"/>
+            </group>
         </vector>
-
     </aapt:attr>
+
     <target android:name="splash_background">
         <aapt:attr name="android:animation">
             <set>
@@ -46,19 +63,19 @@
         </aapt:attr>
     </target>
 
-    <target android:name="splash_icon">
+    <target android:name="splash_icon_group">
         <aapt:attr name="android:animation">
             <set>
                 <objectAnimator
-                    android:propertyName="pathData"
+                    android:propertyName="scaleX"
                     android:startOffset="200"
                     android:duration="400"
-                    android:valueFrom="M153.95 166.01c2.13 2.13 4.13 5.73 5.64 8.93 1.02 2.16 4.36 2.07 5.11-0.19l7.8-23.4c0.8-2.38-1.47-4.66-3.86-3.86l-23.36 7.8c-2.27 0.76-2.35 4.1-0.19 5.13 3.19 1.5 6.74 3.48 8.86 5.6Z"
-                    android:valueTo="M138.5 181.38c7.57 7.57 14.66 20.35 20.05 31.75 3.62 7.66 15.5 7.37 18.18-0.67l27.75-83.19c2.83-8.5-5.25-16.58-13.75-13.74l-83.09 27.74c-8.03 2.69-8.32 14.6-0.65 18.21 11.32 5.34 23.97 12.37 31.5 19.9Z"
-                    android:valueType="pathType"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"
                     android:interpolator="@android:interpolator/fast_out_slow_in"/>
                 <objectAnimator
-                    android:propertyName="fillAlpha"
+                    android:propertyName="scaleY"
                     android:startOffset="200"
                     android:duration="400"
                     android:valueFrom="0"
@@ -68,5 +85,4 @@
             </set>
         </aapt:attr>
     </target>
-
 </animated-vector>
