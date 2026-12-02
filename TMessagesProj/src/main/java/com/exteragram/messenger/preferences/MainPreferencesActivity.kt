@@ -99,8 +99,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         val community = findCommunity()
         val linkedPeers = community?.let { messagesController.getChatFull(it.id)?.linked_peers }
         val chat = community ?: findChannel()
-        val title = chat?.title ?: getString(R.string.exteraAppName)
-        val subtitle = if (linkedPeers.isNullOrEmpty()) "@$CHANNEL_USERNAME · @$FORUM_USERNAME" else formatPluralString("CommunityWithChats", linkedPeers.size)
+        val title = chat?.title ?: "ExteraFork Community"
+        val subtitle = if (linkedPeers.isNullOrEmpty()) "@$CHANNEL_USERNAME · Community Folder" else formatPluralString("CommunityWithChats", linkedPeers.size)
         items.add(
             CommunityCardCell.Factory.of(PreferenceItem.COMMUNITY.id, chat, title, subtitle)
                 .setLinkAlias("community", this)
@@ -133,7 +133,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
                 }
             }
             PreferenceItem.CROWDIN -> Browser.openUrl(parentActivity, "https://crowdin.com/project/exteralocales")
-            PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+            PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/JAY01-CYBER/ExteraFork")
         }
     }
 
@@ -161,10 +161,10 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
 
     private fun showCommunityOptions(view: View) {
         ItemOptions.makeOptions(this, view).apply {
-            add(R.drawable.msg_channel, getString(R.string.ProfileChannel)) {
-                messagesController.openByUserName(CHANNEL_USERNAME, this@MainPreferencesActivity, 1)
+            add(R.drawable.msg_channel, "ExteraFork Folder") {
+                Browser.openUrl(parentActivity, FOLDER_LINK)
             }
-            add(R.drawable.msg_groups, getString(R.string.SearchAllChatsShort)) {
+            add(R.drawable.msg_groups, "ExteraFork Group") {
                 messagesController.openByUserName(FORUM_USERNAME, this@MainPreferencesActivity, 1)
             }
             setScrimViewBackground(listView.getClipBackground(view))
@@ -220,8 +220,9 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         topInset + ActionBar.getCurrentActionBarHeight() - AndroidUtilities.dp(20f)
 
     private companion object {
-        const val CHANNEL_USERNAME = "exteraGram"
-        const val FORUM_USERNAME = "exteraForum"
-        const val COMMUNITY_SOURCE_USERNAME = "exteraDevLog"
+        const val CHANNEL_USERNAME = "ExteraFork"
+        const val FORUM_USERNAME = "ExteraFork"
+        const val COMMUNITY_SOURCE_USERNAME = "ExteraFork"
+        const val FOLDER_LINK = "https://t.me/addlist/vG18ufiEiVM3YmM1"
     }
 }
