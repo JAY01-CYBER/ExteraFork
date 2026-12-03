@@ -158,7 +158,7 @@ class OtherPreferencesActivity : BasePreferencesActivity() {
             )
             return true
         }
-        return super.onLongClick(item, view, position, x: Float, y: Float)
+        return super.onLongClick(item, view, position, x, y)
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -247,8 +247,8 @@ class OtherPreferencesActivity : BasePreferencesActivity() {
                         }
 
                         if (error == null || error.code != -1000) {
-                            val errorText = getString(R.string.ErrorOccurred) + error?.text?.let { "
-$it" }.orEmpty()
+                            val extra = error?.text?.let { " (" + it + ")" }.orEmpty()
+                            val errorText = getString(R.string.ErrorOccurred) + extra
                             AlertDialog.Builder(parentActivity).apply {
                                 setTitle(getString(R.string.AppName))
                                 setMessage(errorText)
