@@ -83,7 +83,7 @@ class DebugActivity : BasePreferencesActivity() {
             .setChecked(debugCameraMetrics))
         items.add(UItem.asCheck(DebugItem.FORCE_COMPACT_SAVED_MUSIC.getId(), "Compact Saved Music view")
             .setChecked(forceCompactSavedMusic))
-        items.add(UItem.asCheck(DebugItem.DISABLE_API_REQUESTS.getId(), "Disable exteraGram API requests")
+        items.add(UItem.asCheck(DebugItem.DISABLE_API_REQUESTS.getId(), "Disable ExteraFork API requests")
             .setChecked(disableApiRequests))
         items.add(UItem.asCheck(DebugItem.DISABLE_CHAT_FADE_WALLPAPER_BLEND.getId(), "Disable chat fade wallpaper blend")
             .setChecked(disableChatFadeWallpaperBlend))
