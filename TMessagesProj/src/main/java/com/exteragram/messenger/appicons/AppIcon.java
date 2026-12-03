@@ -128,7 +128,7 @@ public final class AppIcon {
         if (authorName != null) {
             return authorName;
         }
-        if (authorUsername == null || AUTHOR_SELF.equalsIgnoreCase(authorUsername)) {
+        if (authorUsername == null || AUTHOR_SELF.equalsIgnoreCase(authorUsername) || "ExteraFork".equalsIgnoreCase(authorUsername)) {
             return null;
         }
         return "@" + authorUsername;
