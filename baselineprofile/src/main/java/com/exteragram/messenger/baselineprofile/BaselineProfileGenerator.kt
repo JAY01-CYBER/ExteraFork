@@ -12,6 +12,7 @@ import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -29,12 +30,13 @@ class BaselineProfileGenerator {
         rule.collect(
             packageName = targetPackage,
             includeInStartupProfile = true,
-            maxIterations = 8,
+            maxIterations = 6,
             stableIterations = 3
         ) {
             pressHome()
             startActivityAndWait()
-            device.awaitDialogs()
+            device.dismissSystemDialogs()
+            device.awaitAppReady()
         }
     }
 
@@ -50,23 +52,128 @@ class BaselineProfileGenerator {
             startActivityAndWait()
 
             with(device) {
-                awaitDialogs()
-                val dialogs = mainTabsSignature()
+                dismissSystemDialogs()
+                awaitAppReady()
 
-                browseDialogs()
-                browseFolders()
-                browseDrawer()
-                browseSearch()
-                browseChat()
-                browseMainTabs(dialogs)
+                if (isLoggedOutFlow()) {
+                    browseLoggedOutOnboarding()
+                } else {
+                    val dialogs = mainTabsSignature()
+                    browseDialogs()
+                    browseFolders()
+                    browseDrawer()
+                    browseSearch()
+                    browseChat()
+                    browseMainTabs(dialogs)
+                }
             }
         }
     }
 
-    private fun UiDevice.awaitDialogs() {
-        wait(Until.hasObject(By.scrollable(true)), UI_TIMEOUT_MS)
+    private fun UiDevice.dismissSystemDialogs() {
+        val allowRegex = Pattern.compile("(?i)^(allow|while using the app|only this time|ok)$")
+        repeat(2) {
+            val button = findObject(By.text(allowRegex)) ?: return
+            runCatching { button.click() }
+            sleepSafe(600L)
+        }
+    }
+
+    private fun UiDevice.awaitAppReady() {
+        wait(
+            Until.hasObject(By.pkg(targetPackage).depth(0)),
+            UI_TIMEOUT_MS
+        )
+        wait(
+            Until.hasObject(By.clickable(true)),
+            UI_TIMEOUT_MS
+        )
         waitForIdle(UI_TIMEOUT_MS)
         sleepSafe(SETTLE_MS)
+    }
+
+    private fun UiDevice.isLoggedOutFlow(): Boolean {
+        val startBtn = findObject(By.text(Pattern.compile("(?i).*start messaging.*")))
+        if (startBtn != null) return true
+        return bottomRowItems().size < MIN_MAIN_TABS && folderStrip() == null
+    }
+
+    private fun UiDevice.browseLoggedOutOnboarding() {
+        // 1. Swipe through IntroActivity ViewPager pages
+        val y = displayHeight / 2
+        val leftX = (displayWidth * 0.18f).toInt()
+        val rightX = (displayWidth * 0.82f).toInt()
+        repeat(3) {
+            swipe(rightX, y, leftX, y, SWIPE_STEPS)
+            sleepSafe(SCROLL_PAUSE_MS)
+        }
+        repeat(2) {
+            swipe(leftX, y, rightX, y, SWIPE_STEPS)
+            sleepSafe(SCROLL_PAUSE_MS)
+        }
+
+        // 2. Tap "Start Messaging" to launch LoginActivity inside ActionBarLayout
+        val startBtn = findObject(By.text(Pattern.compile("(?i).*start messaging.*")))
+        if (startBtn != null) {
+            runCatching { startBtn.click() }
+        } else {
+            click(displayWidth / 2, (displayHeight * 0.86f).toInt())
+        }
+        sleepSafe(TAB_SETTLE_MS)
+        dismissSystemDialogs()
+
+        // 3. Open Country Picker list (RecyclerListView) and scroll smoothly
+        val phoneField = boundsOf(By.clazz(EDIT_TEXT)) { it.centerY() > displayHeight * 0.25f }
+            .minByOrNull { it.top }
+        if (phoneField != null) {
+            val countryRow = clickableBounds {
+                it.bottom <= phoneField.top && it.top > displayHeight * 0.12f && it.width() > displayWidth * 0.4f
+            }.maxByOrNull { it.bottom }
+
+            if (countryRow != null) {
+                click(countryRow.centerX(), countryRow.centerY())
+                sleepSafe(SETTLE_MS)
+
+                repeat(4) {
+                    scrollForward()
+                    sleepSafe(SCROLL_PAUSE_MS)
+                }
+                repeat(4) {
+                    scrollBackward()
+                    sleepSafe(SCROLL_PAUSE_MS)
+                }
+
+                val searchBox = findObject(By.clazz(EDIT_TEXT))
+                if (searchBox != null) {
+                    runCatching { searchBox.text = "India" }
+                    sleepSafe(800L)
+                    pressBack()
+                    sleepSafe(BACK_SETTLE_MS)
+                }
+                pressBack()
+                sleepSafe(BACK_SETTLE_MS)
+            }
+        }
+
+        // 4. Open Proxy settings screen from top-right action bar if visible
+        val proxyBtn = topBarButton(onLeft = false)
+        if (proxyBtn != null) {
+            val before = screenSignature()
+            click(proxyBtn.centerX(), proxyBtn.centerY())
+            sleepSafe(SETTLE_MS)
+            if (screenSignature() != before) {
+                repeat(2) {
+                    scrollForward()
+                    sleepSafe(SCROLL_PAUSE_MS)
+                }
+                repeat(2) {
+                    scrollBackward()
+                    sleepSafe(SCROLL_PAUSE_MS)
+                }
+                pressBack()
+                sleepSafe(BACK_SETTLE_MS)
+            }
+        }
     }
 
     private fun UiDevice.browseDialogs() {

@@ -1,0 +1,204 @@
+name: Generate Baseline Profile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-baseline-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Free Disk Space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Enable KVM for Android Emulator
+        run: |
+          sudo chmod 666 /dev/kvm || true
+
+      - name: Checkout Repository & Submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Python (for plugins-pysdk / Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Native Build Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build yasm nasm cmake pkg-config
+
+      - name: Setup Android SDK 37, NDK 29 & CMake 4+
+        run: |
+          NDK_VER="29.0.14206865"
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+          CMAKE_PKG=$($ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list | grep -oE 'cmake;4\.[0-9.]+' | sort -V | tail -n 1)
+          if [ -z "$CMAKE_PKG" ]; then
+            CMAKE_PKG="cmake;3.31.6"
+          fi
+
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+            "build-tools;36.0.0" \
+            "platforms;android-37" \
+            "platforms;android-36" \
+            "platform-tools" \
+            "ndk;${NDK_VER}" \
+            "${CMAKE_PKG}" || true
+
+          if ! ls -d "$ANDROID_HOME/cmake/4."* >/dev/null 2>&1; then
+            SYS_CMAKE_VER=$(cmake --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+            mkdir -p "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin"
+            ln -sf "$(which cmake)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/cmake"
+            ln -sf "$(which ctest)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/ctest"
+            ln -sf "$(which cpack)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/cpack"
+            ln -sf "$(which ninja)" "$ANDROID_HOME/cmake/${SYS_CMAKE_VER}/bin/ninja"
+          fi
+
+          echo "ANDROID_NDK_VERSION=${NDK_VER}" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_ENV
+          echo "NDK=${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_ENV
+          echo "${ANDROID_HOME}/ndk/${NDK_VER}" >> $GITHUB_PATH
+          echo "${ANDROID_HOME}/ndk/${NDK_VER}/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Configure API_KEYS, Keystore & google-services.json
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          mkdir -p TMessagesProj/config
+          rm -f TMessagesProj/config/exteraGram.jks TMessagesProj/config/exterafork.jks
+
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exterafork.jks
+            STORE_PASS="${KEYSTORE_PASSWORD}"
+            ALIAS_NAME="${KEY_ALIAS}"
+            KEY_PASS="${KEY_PASSWORD}"
+          else
+            keytool -genkeypair -v \
+              -keystore TMessagesProj/config/exterafork.jks \
+              -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            STORE_PASS="android"
+            ALIAS_NAME="androiddebugkey"
+            KEY_PASS="android"
+          fi
+
+          CLEAN_HASH="${APP_HASH:-0123456789abcdef0123456789abcdef}"
+          CLEAN_HASH="${CLEAN_HASH//\"/}"
+
+          cat <<EOF > API_KEYS
+          APP_ID=${APP_ID:-123456}
+          APP_HASH="${CLEAN_HASH}"
+          MAPS_V2_API=disabled
+          SIGNING_KEY_STORE_PASSWORD=${STORE_PASS}
+          SIGNING_KEY_ALIAS=${ALIAS_NAME}
+          SIGNING_KEY_PASSWORD=${KEY_PASS}
+          EOF
+
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > TMessagesProj/google-services.json
+          fi
+
+          python3 - << 'PYEOF'
+          import json, os
+
+          pkgs = {"com.exteragram.messenger", "org.telegram.messenger", "org.telegram.messenger.beta"}
+          if os.path.exists("gradle.properties"):
+              with open("gradle.properties", "r", encoding="utf-8", errors="ignore") as f:
+                  for line in f:
+                      if line.strip().startswith("APP_PACKAGE="):
+                          base_pkg = line.split("=", 1)[1].strip()
+                          if base_pkg:
+                              pkgs.update({base_pkg, f"{base_pkg}.standalone", f"{base_pkg}.beta"})
+
+          if not os.path.exists("TMessagesProj/google-services.json"):
+              gs = {
+                  "project_info": {
+                      "project_number": "123456789012",
+                      "project_id": "exterafork-build",
+                      "storage_bucket": "exterafork-build.appspot.com"
+                  },
+                  "client": [
+                      {
+                          "client_info": {
+                              "mobilesdk_app_id": f"1:123456789012:android:{i:024x}",
+                              "android_client_info": {"package_name": pkg}
+                          },
+                          "api_key": [{"current_key": "AIzaSyDummyKeyForBuildOnly1234567890"}]
+                      }
+                      for i, pkg in enumerate(sorted(pkgs), 1)
+                  ],
+                  "configuration_version": "1"
+              }
+              with open("TMessagesProj/google-services.json", "w", encoding="utf-8") as f:
+                  json.dump(gs, f, indent=2)
+          PYEOF
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
+
+      - name: Generate Startup & Baseline Profile on Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 1024M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: |
+            chmod +x gradlew
+            GRADLE_OPTS="-Xmx6g -Dorg.gradle.daemon=false" ./gradlew :TMessagesProj:generateFullX64ReleaseBaselineProfile --stacktrace
+
+      - name: Verify & Commit Generated Baseline Profiles
+        run: |
+          ls -la TMessagesProj/src/main/baselineProfiles/
+          wc -l TMessagesProj/src/main/baselineProfiles/*.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add TMessagesProj/src/main/baselineProfiles/
+          if ! git diff --cached --quiet; then
+            git commit -m "perf: update startup and baseline profiles from emulator"
+            git push
+          else
+            echo "No changes in baseline profiles."
+          fi
+
+      - name: Upload Baseline Profile Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExteraFork-BaselineProfiles
+          path: TMessagesProj/src/main/baselineProfiles/*
+          if-no-files-found: error
