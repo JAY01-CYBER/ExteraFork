@@ -2629,6 +2629,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        applySmoothScrollTuning();
         if (fastScroll != null && fastScroll.getParent() != getParent()) {
             ViewGroup parent = (ViewGroup) fastScroll.getParent();
             if (parent != null) {
@@ -4588,4 +4589,19 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
         return classes;
     }
+
+    public void applySmoothScrollTuning() {
+        try {
+            boolean enabled = com.exteragram.messenger.ExteraConfig.getSmoothScroll();
+            setItemViewCacheSize(enabled ? 20 : 2);
+            LayoutManager lm = getLayoutManager();
+            if (lm instanceof androidx.recyclerview.widget.LinearLayoutManager) {
+                androidx.recyclerview.widget.LinearLayoutManager llm = (androidx.recyclerview.widget.LinearLayoutManager) lm;
+                llm.setItemPrefetchEnabled(enabled);
+                llm.setInitialPrefetchItemCount(enabled ? 8 : 2);
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
 }

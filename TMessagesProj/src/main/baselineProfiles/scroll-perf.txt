@@ -1,0 +1,13 @@
+Lorg/telegram/ui/LaunchActivity;
+Lorg/telegram/ui/DialogsActivity;
+Lorg/telegram/ui/Cells/DialogCell;
+Lorg/telegram/ui/Components/RecyclerListView;
+Lorg/telegram/ui/Components/PullForegroundDrawable;
+Lorg/telegram/ui/Components/AvatarDrawable;
+Lorg/telegram/ui/Components/AnimatedEmojiDrawable;
+Lorg/telegram/ui/ActionBar/ActionBarLayout;
+Lorg/telegram/ui/ActionBar/Theme;
+Lorg/telegram/messenger/ImageReceiver;
+Lorg/telegram/messenger/AndroidUtilities;
+Lcom/exteragram/messenger/ExteraConfig;
+Lcom/exteragram/messenger/badges/BadgesController;

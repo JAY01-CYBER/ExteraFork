@@ -493,6 +493,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         instance = this;
+        applyMaxRefreshRate();
         ApplicationLoader.postInitApplication();
         IconManager.INSTANCE.awaitInitialization();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
@@ -7462,9 +7463,50 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     View feedbackView;
 
+    public void applyMaxRefreshRate() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && getWindow() != null) {
+                android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+                if (!com.exteragram.messenger.ExteraConfig.getSmoothScroll()) {
+                    if (params.preferredDisplayModeId != 0 || params.preferredRefreshRate != 0f) {
+                        params.preferredDisplayModeId = 0;
+                        params.preferredRefreshRate = 0f;
+                        getWindow().setAttributes(params);
+                    }
+                    return;
+                }
+                android.view.Display display = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+                        ? getDisplay()
+                        : getWindowManager().getDefaultDisplay();
+                if (display == null) {
+                    display = getWindowManager().getDefaultDisplay();
+                }
+                if (display != null) {
+                    android.view.Display.Mode currentMode = display.getMode();
+                    android.view.Display.Mode bestMode = currentMode;
+                    for (android.view.Display.Mode mode : display.getSupportedModes()) {
+                        if (mode.getPhysicalWidth() == currentMode.getPhysicalWidth()
+                                && mode.getPhysicalHeight() == currentMode.getPhysicalHeight()
+                                && mode.getRefreshRate() > bestMode.getRefreshRate()) {
+                            bestMode = mode;
+                        }
+                    }
+                    if (params.preferredDisplayModeId != bestMode.getModeId()
+                            || params.preferredRefreshRate != bestMode.getRefreshRate()) {
+                        params.preferredDisplayModeId = bestMode.getModeId();
+                        params.preferredRefreshRate = bestMode.getRefreshRate();
+                        getWindow().setAttributes(params);
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        applyMaxRefreshRate();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
         PipCoordinator.getInstance().onActivityResume(this);
