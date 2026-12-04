@@ -180,10 +180,13 @@ jobs:
           disable-animations: true
           script: |
             chmod +x gradlew
-            GRADLE_OPTS="-Xmx6g -Dorg.gradle.daemon=false" ./gradlew :TMessagesProj:generateFullX64ReleaseBaselineProfile --stacktrace
+            GRADLE_OPTS="-Xmx6g -Dorg.gradle.daemon=false" ./gradlew :TMessagesProj:generateLiteX64ReleaseBaselineProfile --stacktrace
 
       - name: Verify & Commit Generated Baseline Profiles
         run: |
+          if [ -d "TMessagesProj/src/main/generated/baselineProfiles" ]; then
+            cp -fv TMessagesProj/src/main/generated/baselineProfiles/*.txt TMessagesProj/src/main/baselineProfiles/ || true
+          fi
           ls -la TMessagesProj/src/main/baselineProfiles/
           wc -l TMessagesProj/src/main/baselineProfiles/*.txt
           git config user.name "github-actions[bot]"
