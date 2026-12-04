@@ -16,7 +16,6 @@ import android.text.TextPaint
 import android.view.View
 import androidx.annotation.Nullable
 import androidx.core.graphics.ColorUtils
-import com.exteragram.messenger.ExteraConfig
 import com.exteragram.messenger.preferences.components.CustomPreferenceCell
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
@@ -70,10 +69,10 @@ class ChatHeaderPreviewCell(context: Context) : View(context), CustomPreferenceC
     private val avatarReceiver = ImageReceiver(this)
     private val avatarDrawable = AvatarDrawable()
 
-    private var adaptiveProgress = if (ExteraConfig.adaptiveBubbleWidth) 1f else 0f
-    private var centerTitleProgress = if (ExteraConfig.centerTitle) 1f else 0f
-    private var counterProgress = if (ExteraConfig.showUnreadChatsCounter) 1f else 0f
-    private var iosCounterProgress = if (ExteraConfig.iosStyledCounter) 1f else 0f
+    private var adaptiveProgress = if (com.exteragram.messenger.adaptiveBubbleWidth) 1f else 0f
+    private var centerTitleProgress = if (com.exteragram.messenger.centerTitle) 1f else 0f
+    private var counterProgress = if (com.exteragram.messenger.showUnreadChatsCounter) 1f else 0f
+    private var iosCounterProgress = if (com.exteragram.messenger.iosStyledCounter) 1f else 0f
     private var stateAnimator: ValueAnimator? = null
 
     init {
@@ -116,10 +115,10 @@ class ChatHeaderPreviewCell(context: Context) : View(context), CustomPreferenceC
         val startCounter = counterProgress
         val startIos = iosCounterProgress
 
-        val targetAdaptive = if (ExteraConfig.adaptiveBubbleWidth) 1f else 0f
-        val targetCenter = if (ExteraConfig.centerTitle) 1f else 0f
-        val targetCounter = if (ExteraConfig.showUnreadChatsCounter) 1f else 0f
-        val targetIos = if (ExteraConfig.iosStyledCounter) 1f else 0f
+        val targetAdaptive = if (com.exteragram.messenger.adaptiveBubbleWidth) 1f else 0f
+        val targetCenter = if (com.exteragram.messenger.centerTitle) 1f else 0f
+        val targetCounter = if (com.exteragram.messenger.showUnreadChatsCounter) 1f else 0f
+        val targetIos = if (com.exteragram.messenger.iosStyledCounter) 1f else 0f
 
         if (!animated) {
             adaptiveProgress = targetAdaptive

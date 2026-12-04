@@ -78,7 +78,7 @@ class SectionExpandableCell(
         addView(
             slidersIconView,
             LayoutHelper.createFrame(
-                24, 24,
+                24, 24f,
                 (if (LocaleController.isRTL) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL,
                 20f, 0f, 20f, 0f
             )
@@ -96,7 +96,7 @@ class SectionExpandableCell(
         addView(
             titleView,
             LayoutHelper.createFrame(
-                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(),
                 (if (LocaleController.isRTL) Gravity.RIGHT else Gravity.LEFT) or Gravity.CENTER_VERTICAL,
                 if (LocaleController.isRTL) 48f else 64f, 0f,
                 if (LocaleController.isRTL) 64f else 48f, 0f
@@ -125,7 +125,7 @@ class SectionExpandableCell(
         addView(
             chevronView,
             LayoutHelper.createFrame(
-                24, 24,
+                24, 24f,
                 (if (LocaleController.isRTL) Gravity.LEFT else Gravity.RIGHT) or Gravity.CENTER_VERTICAL,
                 16f, 0f, 16f, 0f
             )

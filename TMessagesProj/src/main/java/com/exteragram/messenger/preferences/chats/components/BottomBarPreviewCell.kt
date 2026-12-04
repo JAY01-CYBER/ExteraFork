@@ -16,7 +16,6 @@ import android.text.TextPaint
 import android.view.View
 import androidx.annotation.Nullable
 import androidx.core.graphics.ColorUtils
-import com.exteragram.messenger.ExteraConfig
 import com.exteragram.messenger.preferences.components.CustomPreferenceCell
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
@@ -59,8 +58,8 @@ class BottomBarPreviewCell(context: Context) : View(context), CustomPreferenceCe
         textSize = dpf2(15.5f)
     }
 
-    private var iosInputProgress = if (ExteraConfig.iosStyledInputField) 1f else 0f
-    private var sendAsVisibleProgress = if (ExteraConfig.hideSendAsPeer) 0f else 1f
+    private var iosInputProgress = if (com.exteragram.messenger.iosStyledInputField) 1f else 0f
+    private var sendAsVisibleProgress = if (com.exteragram.messenger.hideSendAsPeer) 0f else 1f
     private var stateAnimator: ValueAnimator? = null
 
     fun updatePreviewState(animated: Boolean = true) {
@@ -68,8 +67,8 @@ class BottomBarPreviewCell(context: Context) : View(context), CustomPreferenceCe
         val startIos = iosInputProgress
         val startSendAs = sendAsVisibleProgress
 
-        val targetIos = if (ExteraConfig.iosStyledInputField) 1f else 0f
-        val targetSendAs = if (ExteraConfig.hideSendAsPeer) 0f else 1f
+        val targetIos = if (com.exteragram.messenger.iosStyledInputField) 1f else 0f
+        val targetSendAs = if (com.exteragram.messenger.hideSendAsPeer) 0f else 1f
 
         if (!animated) {
             iosInputProgress = targetIos
