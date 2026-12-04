@@ -180,7 +180,19 @@ jobs:
           disable-animations: true
           script: |
             chmod +x gradlew
-            GRADLE_OPTS="-Xmx6g -Dorg.gradle.daemon=false" ./gradlew :TMessagesProj:generateLiteX64ReleaseBaselineProfile --stacktrace
+            export GRADLE_OPTS="-Xmx6g -Dorg.gradle.daemon=false"
+            BP_TASKS=$(./gradlew :TMessagesProj:tasks --all 2>/dev/null | grep -oE 'generate[A-Za-z0-9_]*BaselineProfile' | sort -u || true)
+            echo "Discovered BaselineProfile tasks:"
+            echo "$BP_TASKS"
+            TARGET_TASK=$(echo "$BP_TASKS" | grep -i 'Lite' | grep -i 'X64' | head -n 1 || true)
+            if [ -n "$TARGET_TASK" ]; then
+              echo "Running :TMessagesProj:${TARGET_TASK}"
+              ./gradlew ":TMessagesProj:${TARGET_TASK}" --stacktrace
+            else
+              echo "Running fallback :baselineprofile:connectedLiteX64NonMinifiedReleaseAndroidTest"
+              ./gradlew :baselineprofile:connectedLiteX64NonMinifiedReleaseAndroidTest --stacktrace
+              find baselineprofile/build TMessagesProj/build -type f \( -name "*baseline-prof*.txt" -o -name "*startup-prof*.txt" \) -exec cp -fv {} TMessagesProj/src/main/baselineProfiles/ \; || true
+            fi
 
       - name: Verify & Commit Generated Baseline Profiles
         run: |
