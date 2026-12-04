@@ -4746,8 +4746,9 @@ public class ChatActivity extends BaseFragment implements
             if (currentUser != null && currentUser.self && chatMode != MODE_SAVED) {
                 savedChatsItem = headerItem.lazilyAddSubItem(view_as_topics, R.drawable.msg_topics, LocaleController.getString(R.string.SavedViewAsChats));
                 savedChatsGap = headerItem.lazilyAddColoredGap();
-                savedChatsItem.setVisibility(getMessagesController().getSavedMessagesController().hasDialogs() ? View.VISIBLE : View.GONE);
-                savedChatsGap.setVisibility(getMessagesController().getSavedMessagesController().hasDialogs() ? View.VISIBLE : View.GONE);
+                boolean showSavedChats = getMessagesController().getSavedMessagesController().hasDialogs() || ExteraConfig.getCustomSavedMessagesChat();
+                savedChatsItem.setVisibility(showSavedChats ? View.VISIBLE : View.GONE);
+                savedChatsGap.setVisibility(showSavedChats ? View.VISIBLE : View.GONE);
             } else if (chatMode != MODE_SAVED && (currentUser == null || !currentUser.self)) {
                 chatNotificationsPopupWrapper = null;
                 muteItem = headerItem.lazilyAddSwipeBackItem(R.drawable.msg_mute, null, null, () -> {
@@ -46832,7 +46833,7 @@ public class ChatActivity extends BaseFragment implements
                 themeDelegate.setCurrentTheme(result, themeDelegate.wallpaper, openAnimationStartTime != 0, null);
             });
         }
-        TLRPC.WallPaper wallPaper = chatThemeController.getDialogWallpaper(dialog_id);
+        TLRPC.WallPaper wallPaper = ExteraConfig.getCustomChatBackground() ? chatThemeController.getDialogWallpaper(dialog_id) : null;
         themeDelegate.setCurrentTheme(themeDelegate.chatTheme, wallPaper, openAnimationStartTime != 0, null);
     }
 
@@ -51021,6 +51022,11 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean isBottomButtonHidden() {
         if (isFeedSearch()) {
+            return true;
+        }
+        if (ExteraConfig.getHideBottomBarInChannels() && chatMode == MODE_DEFAULT && !isReport()
+                && ChatObject.isChannel(currentChat) && !currentChat.megagroup
+                && !ChatObject.isNotInChat(currentChat) && !ChatObject.canWriteToChat(currentChat) && !isThreadChat()) {
             return true;
         }
         if (ExteraConfig.getBottomButton() != 0 || chatMode != MODE_DEFAULT || isReport()) {

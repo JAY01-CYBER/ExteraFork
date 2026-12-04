@@ -26,7 +26,10 @@ import com.exteragram.messenger.ai.ui.activities.AiPreferencesActivity
 import com.exteragram.messenger.camera.CameraXSession
 import com.exteragram.messenger.preferences.BasePreferencesActivity
 import com.exteragram.messenger.preferences.SwitchGroup
+import com.exteragram.messenger.preferences.chats.components.BottomBarPreviewCell
+import com.exteragram.messenger.preferences.chats.components.ChatHeaderPreviewCell
 import com.exteragram.messenger.preferences.chats.components.DoubleTapCell
+import com.exteragram.messenger.preferences.chats.components.SectionExpandableCell
 import com.exteragram.messenger.preferences.chats.components.MessagesPreviewCell
 import com.exteragram.messenger.preferences.chats.components.SliderPreviewCell
 import com.exteragram.messenger.preferences.chats.components.StickerShapeCell
@@ -62,6 +65,20 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
     }
 
     enum class ChatsItem {
+        HEADER_SECTION,
+        HEADER_PREVIEW,
+        CENTER_TITLE,
+        ADAPTIVE_BUBBLE_WIDTH,
+        SHOW_UNREAD_CHATS_COUNTER,
+        IOS_STYLED_COUNTER,
+        CUSTOM_CHAT_BACKGROUND,
+        FORCE_SNOW,
+        BOTTOM_BAR_SECTION,
+        BOTTOM_BAR_PREVIEW,
+        IOS_STYLED_INPUT_FIELD,
+        HIDE_BOTTOM_BAR_IN_CHANNELS,
+        RECENT_EMOJIS_STICKERS_COUNT,
+        CUSTOM_SAVED_MESSAGES_CHAT,
         STICKER_SIZE,
         STICKER_TIME,
         REPLY_ELEMENTS,
@@ -153,6 +170,12 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
     private lateinit var recognitionLanguageOptions: Array<CharSequence>
 
     private var resetItem: ActionBarMenuItem? = null
+    private var headerExpanded = true
+    private var headerSectionCell: SectionExpandableCell? = null
+    private var chatHeaderPreviewCell: ChatHeaderPreviewCell? = null
+    private var bottomBarExpanded = true
+    private var bottomBarSectionCell: SectionExpandableCell? = null
+    private var bottomBarPreviewCell: BottomBarPreviewCell? = null
     private var stickerSizeCell: SliderPreviewCell? = null
     private var doubleTapCell: DoubleTapCell? = null
     private var stickerShapeCell: StickerShapeCell? = null
@@ -291,6 +314,10 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
                 stickerSizeCell?.invalidate()
             }
         }
+        headerSectionCell = SectionExpandableCell(context, getString(R.string.CgChatHeader), headerExpanded)
+        chatHeaderPreviewCell = ChatHeaderPreviewCell(context)
+        bottomBarSectionCell = SectionExpandableCell(context, getString(R.string.CgBottomBar), bottomBarExpanded)
+        bottomBarPreviewCell = BottomBarPreviewCell(context)
         doubleTapCell = DoubleTapCell(context)
         messagesPreviewCell = MessagesPreviewCell(context, parentLayout, MessagesPreviewCell.TYPE_SINGLE)
 
@@ -341,6 +368,32 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        items.add(UItem.asHeader(getString(R.string.Appearance)))
+        headerSectionCell?.setState(getString(R.string.CgChatHeader), headerExpanded, !headerExpanded, false)
+        items.add(UItem.asCustom(ChatsItem.HEADER_SECTION.id, headerSectionCell))
+        if (headerExpanded) {
+            items.add(UItem.asCustom(ChatsItem.HEADER_PREVIEW.id, chatHeaderPreviewCell))
+            items.add(uCheck(ChatsItem.CENTER_TITLE, getString(R.string.CenterTitle), centerTitle, linkAlias = "centerTitle"))
+            items.add(uCheck(ChatsItem.ADAPTIVE_BUBBLE_WIDTH, getString(R.string.CgAdaptiveBubbleWidth), adaptiveBubbleWidth, linkAlias = "adaptiveBubbleWidth"))
+            items.add(uCheck(ChatsItem.SHOW_UNREAD_CHATS_COUNTER, getString(R.string.CgShowUnreadChatsCounter), showUnreadChatsCounter, getString(R.string.CgShowUnreadChatsCounterInfo), linkAlias = "showUnreadChatsCounter"))
+            items.add(uCheck(ChatsItem.IOS_STYLED_COUNTER, getString(R.string.CgIosStyledCounter), iosStyledCounter, linkAlias = "iosStyledCounter"))
+        }
+        items.add(UItem.asShadow())
+
+        items.add(uCheck(ChatsItem.CUSTOM_CHAT_BACKGROUND, getString(R.string.CgCustomBackgroundInChats), customChatBackground, getString(R.string.CgCustomBackgroundInChatsInfo), linkAlias = "customChatBackground"))
+        items.add(uCheck(ChatsItem.FORCE_SNOW, getString(R.string.CgSnowflakes), forceSnow, linkAlias = "forceSnow"))
+        items.add(UItem.asShadow())
+
+        bottomBarSectionCell?.setState(getString(R.string.CgBottomBar), bottomBarExpanded, !bottomBarExpanded, false)
+        items.add(UItem.asCustom(ChatsItem.BOTTOM_BAR_SECTION.id, bottomBarSectionCell))
+        if (bottomBarExpanded) {
+            items.add(UItem.asCustom(ChatsItem.BOTTOM_BAR_PREVIEW.id, bottomBarPreviewCell))
+            items.add(uCheck(ChatsItem.IOS_STYLED_INPUT_FIELD, getString(R.string.CgIosStyledInputField), iosStyledInputField, getString(R.string.CgIosStyledInputFieldInfo), linkAlias = "iosStyledInputField"))
+            items.add(uCheck(ChatsItem.HIDE_SEND_AS_PEER, getString(R.string.HideSendAsPeer), hideSendAsPeer, getString(R.string.HideSendAsPeerInfo), linkAlias = "hideSendAsPeer"))
+            items.add(uCheck(ChatsItem.HIDE_BOTTOM_BAR_IN_CHANNELS, getString(R.string.CgHideBottomBarInChannels), hideBottomBarInChannels, linkAlias = "hideBottomBarInChannels"))
+        }
+        items.add(UItem.asShadow())
+
         items.add(UItem.asCustom(ChatsItem.STICKER_SIZE.id, stickerSizeCell).setLinkAlias("stickerSize", this))
         items.add(uButton(ChatsItem.STICKER_TIME, getString(R.string.StickerTimeMode), value = stickerTimeModes[stickerTimeMode.ordinal], linkAlias = "stickerTime"))
         replyElements.fill(items)
@@ -356,6 +409,8 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader(getString(R.string.StickersName)))
+        val recentCountLabel = if (unlimitedRecentStickers) getString(R.string.UnlimitedRecentStickers) else recentEmojisAndStickersCount.toString()
+        items.add(uButton(ChatsItem.RECENT_EMOJIS_STICKERS_COUNT, getString(R.string.CgRecentEmojisAndStickersCount), value = recentCountLabel, subtext = getString(R.string.CgRecentEmojisAndStickersCountInfo), linkAlias = "recentEmojisAndStickersCount"))
         items.add(uCheck(ChatsItem.UNLIMITED_RECENT_STICKERS, getString(R.string.UnlimitedRecentStickers), unlimitedRecentStickers, linkAlias = "unlimitedRecentStickers"))
         hideReactions.fill(items)
         items.add(UItem.asShadow(getString(R.string.HideReactionsInfo)))
@@ -369,6 +424,7 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
 
         items.add(UItem.asHeader(getString(R.string.MainTabsChats)))
         items.add(uButton(ChatsItem.BOTTOM_BUTTON, getString(R.string.BottomButton), value = bottomButtonOptions[bottomButton], linkAlias = "bottomButton"))
+        items.add(uCheck(ChatsItem.CUSTOM_SAVED_MESSAGES_CHAT, getString(R.string.CgCustomSavedMessagesChat), customSavedMessagesChat, getString(R.string.CgCustomSavedMessagesChatInfo), linkAlias = "customSavedMessagesChat"))
         widePosts.fill(items)
         aiFeatures.fill(items)
         items.add(uCheck(ChatsItem.ADMIN_SHORTCUTS, getString(R.string.AdminShortcuts), quickAdminShortcuts, linkAlias = "adminShortcuts"))
@@ -377,8 +433,7 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
         items.add(uCheck(ChatsItem.AUTO_RUN_WIDGETS, getString(R.string.AutoRunWidgets), autoRunWidgets, getString(R.string.AutoRunWidgetsInfo), linkAlias = "autoRunWidgets"))
         items.add(uCheck(ChatsItem.HIDE_KEYBOARD_ON_SCROLL, getString(R.string.HideKeyboardOnScroll), hideKeyboardOnScroll, linkAlias = "hideKeyboardOnScroll"))
         items.add(uCheck(ChatsItem.ADD_COMMA_AFTER_MENTION, getString(R.string.AddCommaAfterMention), addCommaAfterMention, linkAlias = "addCommaAfterMention"))
-        items.add(uCheck(ChatsItem.HIDE_SEND_AS_PEER, getString(R.string.HideSendAsPeer), hideSendAsPeer, linkAlias = "hideSendAsPeer"))
-        items.add(UItem.asShadow(getString(R.string.HideSendAsPeerInfo)))
+        items.add(UItem.asShadow())
 
         items.add(UItem.asHeader(getString(R.string.MessagesChartTitle)))
         items.add(UItem.asCustom(ChatsItem.MESSAGES_PREVIEW.id, messagesPreviewCell))
@@ -429,6 +484,72 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
         if (item.id <= 0 || item.id > ChatsItem.entries.size) return
         val clickedItem = ChatsItem.entries[item.id - 1]
         when (clickedItem) {
+            ChatsItem.HEADER_SECTION -> {
+                headerExpanded = !headerExpanded
+                headerSectionCell?.setState(getString(R.string.CgChatHeader), headerExpanded, !headerExpanded, true)
+                listView.adapter?.update(true)
+            }
+            ChatsItem.CENTER_TITLE -> {
+                toggleBooleanSettingAndRefresh(item) { centerTitle = it }
+                chatHeaderPreviewCell?.updatePreviewState(true)
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.ADAPTIVE_BUBBLE_WIDTH -> {
+                toggleBooleanSettingAndRefresh(item) { adaptiveBubbleWidth = it }
+                chatHeaderPreviewCell?.updatePreviewState(true)
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.SHOW_UNREAD_CHATS_COUNTER -> {
+                toggleBooleanSettingAndRefresh(item) { showUnreadChatsCounter = it }
+                chatHeaderPreviewCell?.updatePreviewState(true)
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.IOS_STYLED_COUNTER -> {
+                toggleBooleanSettingAndRefresh(item) { iosStyledCounter = it }
+                chatHeaderPreviewCell?.updatePreviewState(true)
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.CUSTOM_CHAT_BACKGROUND -> {
+                toggleBooleanSettingAndRefresh(item) { customChatBackground = it }
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.FORCE_SNOW -> {
+                toggleBooleanSettingAndRefresh(item) { forceSnow = it }
+                Theme.checkAutoNightThemeConditions()
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.BOTTOM_BAR_SECTION -> {
+                bottomBarExpanded = !bottomBarExpanded
+                bottomBarSectionCell?.setState(getString(R.string.CgBottomBar), bottomBarExpanded, !bottomBarExpanded, true)
+                listView.adapter?.update(true)
+            }
+            ChatsItem.IOS_STYLED_INPUT_FIELD -> {
+                toggleBooleanSettingAndRefresh(item) { iosStyledInputField = it }
+                bottomBarPreviewCell?.updatePreviewState(true)
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.HIDE_BOTTOM_BAR_IN_CHANNELS -> {
+                toggleBooleanSettingAndRefresh(item) {
+                    hideBottomBarInChannels = it
+                    bottomButton = if (it) 0 else if (bottomButton == 0) 1 else bottomButton
+                }
+                listView.adapter?.update(true)
+                parentLayout.rebuildFragments(0)
+            }
+            ChatsItem.RECENT_EMOJIS_STICKERS_COUNT -> {
+                val counts = arrayOf<CharSequence>("20", "30", "40", "50", "75", "100", "200")
+                val intValues = intArrayOf(20, 30, 40, 50, 75, 100, 200)
+                val currentIdx = intValues.indexOf(recentEmojisAndStickersCount).coerceAtLeast(1)
+                showListDialog(item, counts, getString(R.string.CgRecentEmojisAndStickersCount), currentIdx) { i ->
+                    recentEmojisAndStickersCount = intValues[i]
+                    unlimitedRecentStickers = false
+                    listView.adapter?.update(true)
+                }
+            }
+            ChatsItem.CUSTOM_SAVED_MESSAGES_CHAT -> {
+                toggleBooleanSettingAndRefresh(item) { customSavedMessagesChat = it }
+                parentLayout.rebuildFragments(0)
+            }
             ChatsItem.STICKER_TIME ->
                 showListDialog(item, stickerTimeModes, getString(R.string.StickerTimeMode), stickerTimeMode.ordinal) { i ->
                     stickerTimeMode = StickerTimeMode.entries[i]
@@ -468,7 +589,11 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
             ChatsItem.AUTO_RUN_WIDGETS -> toggleBooleanSettingAndRefresh(item) { autoRunWidgets = it }
             ChatsItem.HIDE_KEYBOARD_ON_SCROLL -> toggleBooleanSettingAndRefresh(item) { hideKeyboardOnScroll = it }
             ChatsItem.ADD_COMMA_AFTER_MENTION -> toggleBooleanSettingAndRefresh(item) { addCommaAfterMention = it }
-            ChatsItem.HIDE_SEND_AS_PEER -> toggleBooleanSettingAndRefresh(item) { hideSendAsPeer = it }
+            ChatsItem.HIDE_SEND_AS_PEER -> {
+                toggleBooleanSettingAndRefresh(item) { hideSendAsPeer = it }
+                bottomBarPreviewCell?.updatePreviewState(true)
+                parentLayout.rebuildFragments(0)
+            }
             ChatsItem.REPLACE_EDITED_WITH_ICON -> {
                 toggleBooleanSettingAndRefresh(item) { replaceEditedWithIcon = it }
                 messagesPreviewCell?.refreshMessages()

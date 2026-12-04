@@ -1460,4 +1460,20 @@
     <string name="MessageExportStickerToSavedMessages">Sticker sent to **Saved Messages**.</string>
     <string name="MessageExportStickerToUser">Sticker sent to **%1$s**.</string>
     <string name="MessageExportStickerToChats">Sticker sent to **%1$s**.</string>
+    <string name="CgChatHeader">Header</string>
+    <string name="CgAdaptiveBubbleWidth">Adaptive bubble width</string>
+    <string name="CgShowUnreadChatsCounter">Show unread chats counter</string>
+    <string name="CgShowUnreadChatsCounterInfo">Enable unread chats counter on back button in opened chat</string>
+    <string name="CgIosStyledCounter">iOS-styled counter</string>
+    <string name="CgCustomBackgroundInChats">Custom background in chats</string>
+    <string name="CgCustomBackgroundInChatsInfo">Configure custom wallpapers in chats/groups/channels set by premium users/boosted channels</string>
+    <string name="CgSnowflakes">Snowflakes</string>
+    <string name="CgBottomBar">Bottom bar</string>
+    <string name="CgIosStyledInputField">iOS-styled message input field</string>
+    <string name="CgIosStyledInputFieldInfo">Separate attachment button into a floating glass pill and place emoji button inside the text field</string>
+    <string name="CgHideBottomBarInChannels">Hide bottom bar in channels</string>
+    <string name="CgRecentEmojisAndStickersCount">Recent emojis and stickers count</string>
+    <string name="CgRecentEmojisAndStickersCountInfo">Maximum number of recently used emojis and stickers shown in the panel</string>
+    <string name="CgCustomSavedMessagesChat">Custom chat for Saved Messages</string>
+    <string name="CgCustomSavedMessagesChatInfo">Open Saved Messages as categorized per-chat threads</string>
 </resources>

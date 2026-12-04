@@ -2923,7 +2923,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             //visualWidth = Math.max(visualWidth, dp(168));
         }
 
-        final int width = Math.min(getMeasuredWidth() - dp(6 + 46 + 6 + 6 + 46 + 6), visualWidth);
+        final int maxPillWidth = getMeasuredWidth() - dp(6 + 46 + 6 + 6 + 46 + 6) - getChatBackUnreadCounterExtraWidth();
+        final int width = ExteraConfig.getAdaptiveBubbleWidth() ? Math.min(maxPillWidth, visualWidth) : Math.max(0, maxPillWidth);
         if (animated) {
             if (animatorAvatarContainerWidth.getToFactor() != width) {
                 animatorAvatarContainerWidth.animateTo(width);
@@ -3073,7 +3074,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? g : 0) : (int) (g * animatorHasMenuItems.getFloatValue()));
             final int rightOffset = lerp(menuWidthWithPadding, Math.max(menuWidthWithPadding, g + s), chatAvatarContainer == null ? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
 
-            final int leftDefault = lerp(hasBackButton ? s + g : 0, s + g, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
+            final int extraBackW = hasBackButton ? getChatBackUnreadCounterExtraWidth() : 0;
+            final int leftDefault = lerp(hasBackButton ? s + g + extraBackW : 0, s + g + extraBackW, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
             final int rightDefault = getWidth() - rightOffset;
             final int widthDefault = rightDefault - leftDefault;
             final int left, right;
@@ -3105,8 +3107,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (glassDrawableBack != null && hasBackButton) {
             final int o = Math.round(sideButtonsOffset);
-            glassDrawableBack.setBounds(o, t, s + p * 2 + o, b);
+            final int extraBackW = getChatBackUnreadCounterExtraWidth();
+            glassDrawableBack.setBounds(o, t, s + p * 2 + o + extraBackW, b);
             glassDrawableBack.draw(canvas);
+            drawChatBackUnreadCounter(canvas, o + p, t + p, s + extraBackW, s);
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !searchMorph && !isMenuPillInOverlay()) {
             final int o = Math.round(sideButtonsOffset);
@@ -3131,6 +3135,69 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+    }
+
+    private android.text.TextPaint chatUnreadBadgeTextPaint;
+    private Paint chatUnreadBadgeBgPaint;
+    private final RectF chatUnreadBadgeRect = new RectF();
+
+    private int getChatBackUnreadCount() {
+        if (!ExteraConfig.getShowUnreadChatsCounter() || isActionModeShowed() || isSearchFieldVisible) {
+            return 0;
+        }
+        if (!(parentFragment instanceof org.telegram.ui.ChatActivity)) {
+            return 0;
+        }
+        int account = org.telegram.messenger.UserConfig.selectedAccount;
+        return Math.max(0, org.telegram.messenger.MessagesStorage.getInstance(account).getMainUnreadCount());
+    }
+
+    private int getChatBackUnreadCounterExtraWidth() {
+        int count = getChatBackUnreadCount();
+        if (count <= 0 || !ExteraConfig.getIosStyledCounter()) {
+            return 0;
+        }
+        String text = count > 99 ? "99+" : String.valueOf(count);
+        return dp(text.length() >= 3 ? 34 : 28);
+    }
+
+    private void drawChatBackUnreadCounter(Canvas canvas, int left, int top, int width, int height) {
+        int count = getChatBackUnreadCount();
+        if (count <= 0) {
+            return;
+        }
+        if (chatUnreadBadgeTextPaint == null) {
+            chatUnreadBadgeTextPaint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+            chatUnreadBadgeTextPaint.setTypeface(AndroidUtilities.bold());
+            chatUnreadBadgeTextPaint.setTextSize(dp(12));
+            chatUnreadBadgeTextPaint.setTextAlign(Paint.Align.CENTER);
+        }
+        if (chatUnreadBadgeBgPaint == null) {
+            chatUnreadBadgeBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+
+        String text = count > 99 ? "99+" : String.valueOf(count);
+        float textW = chatUnreadBadgeTextPaint.measureText(text);
+        float badgeW = Math.max(dp(20), textW + dp(10));
+        float badgeH = dp(20);
+
+        if (ExteraConfig.getIosStyledCounter()) {
+            float right = left + width - dp(8);
+            float cy = top + height / 2f;
+            chatUnreadBadgeRect.set(right - badgeW, cy - badgeH / 2f, right, cy + badgeH / 2f);
+            boolean isDark = Theme.isCurrentThemeDark();
+            chatUnreadBadgeBgPaint.setColor(isDark ? 0xFFE5EAF0 : 0xFF1C242B);
+            chatUnreadBadgeTextPaint.setColor(isDark ? 0xFF14181D : 0xFFFFFFFF);
+        } else {
+            float cx = left + height - dp(6);
+            float cy = top + dp(8);
+            chatUnreadBadgeRect.set(cx - badgeW / 2f, cy - badgeH / 2f, cx + badgeW / 2f, cy + badgeH / 2f);
+            chatUnreadBadgeBgPaint.setColor(getThemedColor(Theme.key_chats_unreadCounter));
+            chatUnreadBadgeTextPaint.setColor(0xFFFFFFFF);
+        }
+        canvas.drawRoundRect(chatUnreadBadgeRect, badgeH / 2f, badgeH / 2f, chatUnreadBadgeBgPaint);
+        float textY = chatUnreadBadgeRect.centerY() - (chatUnreadBadgeTextPaint.descent() + chatUnreadBadgeTextPaint.ascent()) / 2f;
+        canvas.drawText(text, chatUnreadBadgeRect.centerX(), textY, chatUnreadBadgeTextPaint);
     }
 
     public boolean drawHolidayEffect(Canvas canvas) {

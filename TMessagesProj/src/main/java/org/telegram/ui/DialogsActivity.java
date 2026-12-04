@@ -8466,7 +8466,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchViewPager != null && searchViewPager.actionModeShowing()) {
                 searchViewPager.hideActionMode();
             }
-            if (dialogId == getUserConfig().getClientUserId() && getMessagesController().savedViewAsChats) {
+            if (dialogId == getUserConfig().getClientUserId() && (getMessagesController().savedViewAsChats || com.exteragram.messenger.ExteraConfig.getCustomSavedMessagesChat())) {
                 args = new Bundle();
                 args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
                 args.putInt("type", MediaActivity.TYPE_MEDIA);

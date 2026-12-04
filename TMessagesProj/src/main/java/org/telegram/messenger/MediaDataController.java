@@ -1032,7 +1032,7 @@ public class MediaDataController extends BaseController {
                     }
                 });
             }
-            maxCount = getMessagesController().maxRecentStickersCount;
+            maxCount = com.exteragram.messenger.ExteraConfig.getUnlimitedRecentStickers() ? 200 : Math.max(10, com.exteragram.messenger.ExteraConfig.getRecentEmojisAndStickersCount());
         }
         if (recentStickers[type].size() > maxCount || remove) {
             TLRPC.Document old = remove ? document : recentStickers[type].remove(recentStickers[type].size() - 1);
@@ -2164,7 +2164,7 @@ public class MediaDataController extends BaseController {
                         } else if (type == TYPE_FAVE) {
                             maxCount = getMessagesController().maxFaveStickersCount;
                         } else {
-                            maxCount = getMessagesController().maxRecentStickersCount;
+                            maxCount = com.exteragram.messenger.ExteraConfig.getUnlimitedRecentStickers() ? 200 : Math.max(10, com.exteragram.messenger.ExteraConfig.getRecentEmojisAndStickersCount());
                         }
                     }
                     database.beginTransaction();

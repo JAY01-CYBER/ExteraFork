@@ -909,7 +909,8 @@ public class Emoji {
         if (count == null) {
             count = 0;
         }
-        if (count == 0 && emojiUseHistory.size() >= MAX_RECENT_EMOJI_COUNT) {
+        int maxRecentEmojis = com.exteragram.messenger.ExteraConfig.getUnlimitedRecentStickers() ? 200 : Math.max(10, com.exteragram.messenger.ExteraConfig.getRecentEmojisAndStickersCount());
+        if (count == 0 && emojiUseHistory.size() >= maxRecentEmojis) {
             String emoji = recentEmoji.get(recentEmoji.size() - 1);
             emojiUseHistory.remove(emoji);
             recentEmoji.set(recentEmoji.size() - 1, code);
