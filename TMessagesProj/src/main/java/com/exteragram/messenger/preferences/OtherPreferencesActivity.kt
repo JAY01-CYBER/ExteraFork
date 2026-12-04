@@ -72,7 +72,7 @@ class OtherPreferencesActivity : BasePreferencesActivity() {
         val name: String,
         val details: String,
         val subtitle: String? = null,
-        val iconResId: Int = R.drawable.extera_heart_large,
+        val iconResId: Int = R.drawable.ic_coffee_24,
         val iconColor: Int = 0xFFFF813F.toInt()
     )
 
@@ -81,7 +81,7 @@ class OtherPreferencesActivity : BasePreferencesActivity() {
             name = "Buy Me a Coffee",
             details = URL_BUY_ME_A_COFFEE,
             subtitle = "jayantic101",
-            iconResId = R.drawable.extera_heart_large,
+            iconResId = R.drawable.ic_coffee_24,
             iconColor = 0xFFFF813F.toInt()
         ),
         Donate(
