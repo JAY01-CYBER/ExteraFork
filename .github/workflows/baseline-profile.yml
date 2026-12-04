@@ -178,21 +178,7 @@ jobs:
           heap-size: 1024M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: |
-            chmod +x gradlew
-            export GRADLE_OPTS="-Xmx6g -Dorg.gradle.daemon=false"
-            BP_TASKS=$(./gradlew :TMessagesProj:tasks --all 2>/dev/null | grep -oE 'generate[A-Za-z0-9_]*BaselineProfile' | sort -u || true)
-            echo "Discovered BaselineProfile tasks:"
-            echo "$BP_TASKS"
-            TARGET_TASK=$(echo "$BP_TASKS" | grep -i 'Lite' | grep -i 'X64' | head -n 1 || true)
-            if [ -n "$TARGET_TASK" ]; then
-              echo "Running :TMessagesProj:${TARGET_TASK}"
-              ./gradlew ":TMessagesProj:${TARGET_TASK}" --stacktrace
-            else
-              echo "Running fallback :baselineprofile:connectedLiteX64NonMinifiedReleaseAndroidTest"
-              ./gradlew :baselineprofile:connectedLiteX64NonMinifiedReleaseAndroidTest --stacktrace
-              find baselineprofile/build TMessagesProj/build -type f \( -name "*baseline-prof*.txt" -o -name "*startup-prof*.txt" \) -exec cp -fv {} TMessagesProj/src/main/baselineProfiles/ \; || true
-            fi
+          script: bash scripts/generate_baseline_profile.sh
 
       - name: Verify & Commit Generated Baseline Profiles
         run: |
