@@ -7312,6 +7312,11 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     public void setVisibility(int visibility) {
         super.setVisibility(visibility);
+        if (visibility != VISIBLE) {
+            onIosSplitInputStateChanged(false, false);
+        } else if (ExteraConfig.getIosStyledInputField() && !isStories) {
+            applyIosStyledInputFieldLayout(lastAttachVisible);
+        }
         messageEditTextEnabled = visibility == VISIBLE;
         if (messageEditText != null) {
             messageEditText.setEnabled(messageEditTextEnabled);
@@ -9444,16 +9449,6 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private int lastAttachVisible;
     private boolean iosInputLayoutApplied = false;
-
-    @Override
-    public void setVisibility(int visibility) {
-        super.setVisibility(visibility);
-        if (visibility != VISIBLE) {
-            onIosSplitInputStateChanged(false, false);
-        } else if (ExteraConfig.getIosStyledInputField() && !isStories) {
-            applyIosStyledInputFieldLayout(lastAttachVisible);
-        }
-    }
 
     private boolean applyIosStyledInputFieldLayout(int attachVisible) {
         boolean iosStyle = ExteraConfig.getIosStyledInputField() && !isStories && attachButton != null;
