@@ -1948,6 +1948,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             resetCenterTitleLayoutAnimation();
         }
         lastMeasuredWidth = width;
+        if (chatAvatarContainer != null) {
+            checkAvatarContainerWidth(false);
+        }
 
         ignoreLayoutRequest = true;
         if (actionModeTop != null) {
@@ -2923,8 +2926,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             //visualWidth = Math.max(visualWidth, dp(168));
         }
 
-        final int maxPillWidth = getMeasuredWidth() - dp(6 + 46 + 6 + 6 + 46 + 6) - getChatBackUnreadCounterExtraWidth();
-        final int width = ExteraConfig.getAdaptiveBubbleWidth() ? Math.min(maxPillWidth, visualWidth) : Math.max(0, maxPillWidth);
+        final int maxPillWidth = Math.max(0, getMeasuredWidth() - dp(6 + 46 + 6 + 6 + 46 + 6) - getChatBackUnreadCounterExtraWidth());
+        final int width = ExteraConfig.getAdaptiveBubbleWidth() ? Math.min(maxPillWidth, visualWidth) : maxPillWidth;
         if (animated) {
             if (animatorAvatarContainerWidth.getToFactor() != width) {
                 animatorAvatarContainerWidth.animateTo(width);
@@ -3080,11 +3083,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int widthDefault = rightDefault - leftDefault;
             final int left, right;
             if (chatAvatarContainer != null) {
-                final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
+                final int visualW = Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2);
+                final int width = lerp(visualW, widthDefault, Math.max(searchFactor, actionModeFactor));
                 left = (rightDefault + leftDefault - width) / 2;
                 right = left + width;
 
-                final float translationX = left + p
+                final int contentW = (ExteraConfig.getCenterTitle() && !ExteraConfig.getAdaptiveBubbleWidth())
+                    ? Math.min(widthDefault, chatAvatarContainer.getVisualWidth() + p * 2)
+                    : width;
+                final int contentLeft = (rightDefault + leftDefault - contentW) / 2;
+                final float translationX = contentLeft + p
                     + chatAvatarContainer.getGlassPillContentLeft(s)
                     - ((MarginLayoutParams)(chatAvatarContainer.getLayoutParams())).leftMargin;
                 chatAvatarContainer.setTranslationX(translationX);
@@ -3103,14 +3111,40 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 glassDrawable.draw(canvas);
             }
         } else if (chatAvatarContainer != null) {
-            chatAvatarContainer.setTranslationX(0);
+            if (ExteraConfig.getCenterTitle() && !isActionModeShowed() && !isSearchFieldVisible) {
+                final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? g : 0) : (int) (g * animatorHasMenuItems.getFloatValue()));
+                final int extraBackW = hasBackButton ? getChatBackUnreadCounterExtraWidth() : 0;
+                final int leftBound = (hasBackButton ? s + g + extraBackW : 0) + p;
+                final int rightBound = getWidth() - menuWidthWithPadding - p;
+                final int containerW = Math.min(Math.max(0, rightBound - leftBound), chatAvatarContainer.getMeasuredWidth());
+                final int targetLeft = (leftBound + rightBound - containerW) / 2;
+                final int baseMargin = ((MarginLayoutParams) chatAvatarContainer.getLayoutParams()).leftMargin;
+                chatAvatarContainer.setTranslationX(targetLeft - baseMargin);
+            } else if (!isActionModeShowed() && !isSearchFieldVisible) {
+                final int extraBackW = hasBackButton ? getChatBackUnreadCounterExtraWidth() : 0;
+                chatAvatarContainer.setTranslationX(extraBackW);
+            } else {
+                chatAvatarContainer.setTranslationX(0);
+            }
         }
+        int backBadgeLeft = 0, backBadgeTop = 0, backBadgeW = 0, backBadgeH = 0;
+        boolean drawBackBadgeAfterChildren = false;
         if (glassDrawableBack != null && hasBackButton) {
             final int o = Math.round(sideButtonsOffset);
             final int extraBackW = getChatBackUnreadCounterExtraWidth();
+            if (extraBackW != lastChatBackUnreadExtraWidth) {
+                lastChatBackUnreadExtraWidth = extraBackW;
+                if (chatAvatarContainer != null) {
+                    checkAvatarContainerWidth(isAnimationsAllowed);
+                }
+            }
             glassDrawableBack.setBounds(o, t, s + p * 2 + o + extraBackW, b);
             glassDrawableBack.draw(canvas);
-            drawChatBackUnreadCounter(canvas, o + p, t + p, s + extraBackW, s);
+            backBadgeLeft = o + p;
+            backBadgeTop = t + p;
+            backBadgeW = s + extraBackW;
+            backBadgeH = s;
+            drawBackBadgeAfterChildren = true;
         }
         if (glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !searchMorph && !isMenuPillInOverlay()) {
             final int o = Math.round(sideButtonsOffset);
@@ -3135,8 +3169,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         super.dispatchDraw(canvas);
+        if (drawBackBadgeAfterChildren) {
+            drawChatBackUnreadCounter(canvas, backBadgeLeft, backBadgeTop, backBadgeW, backBadgeH);
+        }
     }
 
+    private int lastChatBackUnreadExtraWidth;
     private android.text.TextPaint chatUnreadBadgeTextPaint;
     private Paint chatUnreadBadgeBgPaint;
     private final RectF chatUnreadBadgeRect = new RectF();
@@ -3148,8 +3186,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (!(parentFragment instanceof org.telegram.ui.ChatActivity)) {
             return 0;
         }
-        int account = org.telegram.messenger.UserConfig.selectedAccount;
-        return Math.max(0, org.telegram.messenger.MessagesStorage.getInstance(account).getMainUnreadCount());
+        int account = (parentFragment instanceof org.telegram.ui.ActionBar.BaseFragment)
+                ? ((org.telegram.ui.ActionBar.BaseFragment) parentFragment).getCurrentAccount()
+                : org.telegram.messenger.UserConfig.selectedAccount;
+        return Math.max(0, com.exteragram.messenger.utils.folders.FolderCounters.getInstance(account).getMainUnreadCount());
     }
 
     private int getChatBackUnreadCounterExtraWidth() {

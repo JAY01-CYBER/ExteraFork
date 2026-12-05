@@ -2799,28 +2799,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
 
-            private final Paint iosGlassPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final Paint iosGlassStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final RectF iosGlassRect = new RectF();
-
             @Override
             protected void dispatchDraw(Canvas canvas) {
-                if (ExteraConfig.getIosStyledInputField() && !isStories && attachButton != null && attachButton.getVisibility() == VISIBLE && attachButton.getAlpha() > 0.05f) {
-                    boolean isDark = Theme.isCurrentThemeDark();
-                    int baseColor = isDark ? 0xFF232830 : 0xFFFFFFFF;
-                    iosGlassPillPaint.setColor(ColorUtils.setAlphaComponent(baseColor, isDark ? 195 : 225));
-                    iosGlassStrokePaint.setStyle(Paint.Style.STROKE);
-                    iosGlassStrokePaint.setStrokeWidth(dpf2(0.8f));
-                    iosGlassStrokePaint.setColor(ColorUtils.setAlphaComponent(0xFFFFFFFF, isDark ? 34 : 180));
-
-                    float pad = dp(3);
-                    float size = DEFAULT_HEIGHT - pad * 2f;
-                    float left = attachButton.getLeft() + attachButton.getTranslationX() + pad;
-                    float top = attachButton.getTop() + attachButton.getTranslationY() + pad;
-                    iosGlassRect.set(left, top, left + size, top + size);
-                    canvas.drawRoundRect(iosGlassRect, size / 2f, size / 2f, iosGlassPillPaint);
-                    canvas.drawRoundRect(iosGlassRect, size / 2f, size / 2f, iosGlassStrokePaint);
-                }
                 super.dispatchDraw(canvas);
             }
 
@@ -9459,14 +9439,61 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    protected void onIosSplitInputStateChanged(boolean splitActive) {
+    }
+
+    private android.graphics.drawable.Drawable createIosPlusDrawable() {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(dpf2(2.0f));
+        p.setStrokeCap(Paint.Cap.ROUND);
+        return new android.graphics.drawable.Drawable() {
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                p.setColor(getThemedColor(Theme.key_glass_defaultIcon));
+                float cx = getBounds().exactCenterX();
+                float cy = getBounds().exactCenterY();
+                float arm = dpf2(7.5f);
+                canvas.drawLine(cx - arm, cy, cx + arm, cy, p);
+                canvas.drawLine(cx, cy - arm, cx, cy + arm, p);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                p.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {
+                p.setColorFilter(colorFilter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return android.graphics.PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
     private int lastAttachVisible;
     private boolean iosInputLayoutApplied = false;
 
     private boolean applyIosStyledInputFieldLayout(int attachVisible) {
         boolean iosStyle = ExteraConfig.getIosStyledInputField() && !isStories && attachButton != null;
         if (!iosStyle) {
+            onIosSplitInputStateChanged(false);
             if (iosInputLayoutApplied) {
                 iosInputLayoutApplied = false;
+                if (senderSelectView != null) {
+                    senderSelectView.setTranslationX(0);
+                }
+                if (attachLayout != null && attachLayout.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams alp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
+                    if (alp.rightMargin != dp(DEFAULT_HEIGHT)) {
+                        alp.rightMargin = dp(DEFAULT_HEIGHT);
+                        attachLayout.setLayoutParams(alp);
+                    }
+                }
                 if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                     FrameLayout.LayoutParams ep = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
                     ep.gravity = Gravity.BOTTOM | Gravity.LEFT;
@@ -9480,6 +9507,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     ap.leftMargin = 0;
                     ap.rightMargin = 0;
                     attachButton.setImageResource(R.drawable.msg_input_attach2);
+                    ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
                     attachButton.setLayoutParams(ap);
                 }
                 if (messageEditText != null && messageEditText.getLayoutParams() instanceof FrameLayout.LayoutParams) {
@@ -9493,15 +9521,28 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         iosInputLayoutApplied = true;
         boolean hasLeftAttach = (attachVisible == 1 || attachVisible == 2) && attachButton.getVisibility() == VISIBLE;
+        onIosSplitInputStateChanged(hasLeftAttach);
+
         if (attachButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams ap = (FrameLayout.LayoutParams) attachButton.getLayoutParams();
-            if (ap.gravity != (Gravity.BOTTOM | Gravity.LEFT) || ap.leftMargin != dp(SIDE_MARGIN)) {
+            if (ap.gravity != (Gravity.BOTTOM | Gravity.LEFT) || ap.leftMargin != 0) {
                 ap.gravity = Gravity.BOTTOM | Gravity.LEFT;
-                ap.leftMargin = dp(SIDE_MARGIN);
+                ap.leftMargin = 0;
                 ap.rightMargin = 0;
-                attachButton.setImageResource(R.drawable.menu_add_tab_24);
+                attachButton.setImageDrawable(createIosPlusDrawable());
+                ThemeBind.selectorBackground(attachButton, Theme.createSimpleSelectorCircleDrawable(dp(DEFAULT_HEIGHT), 0, getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
                 attachButton.setLayoutParams(ap);
             }
+        }
+        if (attachLayout != null && attachLayout.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams alp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
+            if (alp.rightMargin != 0) {
+                alp.rightMargin = 0;
+                attachLayout.setLayoutParams(alp);
+            }
+        }
+        if (senderSelectView != null) {
+            senderSelectView.setTranslationX(hasLeftAttach ? dp(56) : 0);
         }
         if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams ep = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
@@ -9517,7 +9558,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
         int sendAsExtra = (senderSelectView != null && senderSelectView.getVisibility() == VISIBLE) ? dp(38) : 0;
-        int newLeftMargin = (hasLeftAttach ? dp(52) : dp(16)) + sendAsExtra;
+        int newLeftMargin = (hasLeftAttach ? dp(70) : dp(16)) + sendAsExtra;
         int newRightMargin = (emojiButton != null && emojiButton.getVisibility() == VISIBLE)
                 ? dp(DEFAULT_HEIGHT + SIDE_MARGIN + 2) + ((botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null) ? dp(DEFAULT_HEIGHT) : 0)
                 : dp(SIDE_MARGIN + 2);

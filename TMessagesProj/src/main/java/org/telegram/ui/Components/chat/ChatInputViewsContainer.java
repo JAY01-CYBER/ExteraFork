@@ -77,11 +77,29 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     public boolean drawInputBackground = true;
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
+    public BlurredBackgroundDrawable plusBubbleDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
+    private boolean iosSplitPlusVisible;
+
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
         blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
+    }
+
+    public void setInputPlusBubbleDrawable(BlurredBackgroundDrawable drawable) {
+        plusBubbleDrawable = drawable;
+        if (plusBubbleDrawable != null) {
+            plusBubbleDrawable.setPadding(dp(7));
+            plusBubbleDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
+        }
+    }
+
+    public void setIosSplitPlusVisible(boolean visible) {
+        if (iosSplitPlusVisible != visible) {
+            iosSplitPlusVisible = visible;
+            invalidate();
+        }
     }
 
     public void setUnderKeyboardBackgroundDrawable(BlurredBackgroundDrawable drawable) {
@@ -97,6 +115,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void updateColors() {
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
+        }
+        if (plusBubbleDrawable != null) {
+            plusBubbleDrawable.updateColors();
         }
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
@@ -261,6 +282,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     /* Render */
 
     private final Rect tmpRect = new Rect();
+    private final Rect tmpPlusRect = new Rect();
     private final RectF tmpRectF = new RectF();
 
     @Override
@@ -273,9 +295,23 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         );
 
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
+        final int baseLeft = Math.round(inputBubbleOffsetLeft);
+        final int effectiveLeft = iosSplitPlusVisible
+            ? Math.max(baseLeft, dp(56))
+            : baseLeft;
+
+        if (iosSplitPlusVisible && drawInputBackground && plusBubbleDrawable != null) {
+            final int plusSize = dp(48);
+            final int plusTop = Math.max(0, inputBubbleHeightRound - plusSize);
+            tmpPlusRect.set(baseLeft, plusTop, baseLeft + plusSize + dp(14), inputBubbleHeightRound);
+            tmpPlusRect.inset(0, -dp(7));
+            tmpPlusRect.offset(0, blurTop + (int) bubbleInputTranlationY);
+            plusBubbleDrawable.setBounds(tmpPlusRect);
+            plusBubbleDrawable.draw(canvas);
+        }
 
         tmpRect.set(
-            Math.round(inputBubbleOffsetLeft),
+            effectiveLeft,
             0,
             getMeasuredWidth() - Math.round(inputBubbleOffsetRight),
             inputBubbleHeightRound
@@ -338,7 +374,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setAlpha(alpha);
         }
-
+        if (plusBubbleDrawable != null) {
+            plusBubbleDrawable.setAlpha(alpha);
+        }
     }
 
     private void checkDrawableBounds() {
@@ -368,6 +406,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int y = (int) event.getY();
 
             captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
+                || (iosSplitPlusVisible && plusBubbleDrawable != null && plusBubbleDrawable.getAlpha() == 255 && plusBubbleDrawable.getBounds().contains(x, y))
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }

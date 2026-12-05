@@ -22,6 +22,8 @@ import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.AndroidUtilities.dpf2
 import org.telegram.messenger.ImageLocation
 import org.telegram.messenger.ImageReceiver
+import org.telegram.messenger.LocaleController
+import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.AvatarDrawable
@@ -35,6 +37,7 @@ class ChatHeaderPreviewCell(context: Context) : View(context), CustomPreferenceC
     private val cardRect = RectF()
     private val leftPillRect = RectF()
     private val centerPillRect = RectF()
+    private val rightPillRect = RectF()
     private val badgeRect = RectF()
     private val backArrowPath = Path()
 
@@ -62,12 +65,17 @@ class ChatHeaderPreviewCell(context: Context) : View(context), CustomPreferenceC
         textAlign = Paint.Align.CENTER
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val titleTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = AndroidUtilities.bold()
+        textSize = dpf2(15.5f)
+    }
     private val statusTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = dpf2(13f)
+        textSize = dpf2(12.5f)
     }
 
     private val avatarReceiver = ImageReceiver(this)
     private val avatarDrawable = AvatarDrawable()
+    private var previewUserName = "Jay"
 
     private var adaptiveProgress = if (com.exteragram.messenger.adaptiveBubbleWidth) 1f else 0f
     private var centerTitleProgress = if (com.exteragram.messenger.centerTitle) 1f else 0f
@@ -76,13 +84,16 @@ class ChatHeaderPreviewCell(context: Context) : View(context), CustomPreferenceC
     private var stateAnimator: ValueAnimator? = null
 
     init {
-        avatarReceiver.setRoundRadius(dp(22f))
+        avatarReceiver.setRoundRadius(dp(19f))
         loadCurrentUserAvatar()
     }
 
     private fun loadCurrentUserAvatar() {
         val user = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser()
         if (user != null) {
+            if (!user.first_name.isNullOrBlank()) {
+                previewUserName = user.first_name
+            }
             avatarDrawable.setInfo(user)
             avatarReceiver.setImage(
                 ImageLocation.getForUser(user, ImageLocation.TYPE_SMALL),
@@ -233,45 +244,57 @@ class ChatHeaderPreviewCell(context: Context) : View(context), CustomPreferenceC
             }
         }
 
-        // 2. Right Avatar Pill
+        // 2. Right Menu Pill
         val rightPillRight = cardRect.right - sidePad
         val rightPillLeft = rightPillRight - pillH
-        val avatarPad = dpf2(3f)
-        val avatarSize = pillH - avatarPad * 2f
-        avatarReceiver.setImageCoords(
-            rightPillLeft + avatarPad,
-            pillTop + avatarPad,
-            avatarSize,
-            avatarSize
-        )
-        badgeRect.set(rightPillLeft, pillTop, rightPillRight, pillBottom)
-        drawGlassPill(canvas, badgeRect, pillR)
-        avatarReceiver.draw(canvas)
+        rightPillRect.set(rightPillLeft, pillTop, rightPillRight, pillBottom)
+        drawGlassPill(canvas, rightPillRect, pillR)
+        dotPaint.color = iconColor
+        val menuCx = rightPillRect.centerX()
+        val menuCy = rightPillRect.centerY()
+        canvas.drawCircle(menuCx, menuCy - dpf2(5f), dpf2(1.7f), dotPaint)
+        canvas.drawCircle(menuCx, menuCy, dpf2(1.7f), dotPaint)
+        canvas.drawCircle(menuCx, menuCy + dpf2(5f), dpf2(1.7f), dotPaint)
 
-        // 3. Center Status Pill (• online)
+        // 3. Center Avatar + Name/Status Pill
         val gap = dpf2(10f)
         val fullAvailLeft = leftPillRect.right + gap
         val fullAvailRight = rightPillLeft - gap
-        val fullW = (fullAvailRight - fullAvailLeft).coerceAtLeast(dpf2(88f))
-        val adaptiveW = dpf2(114f).coerceAtMost(fullW)
+        val fullW = (fullAvailRight - fullAvailLeft).coerceAtLeast(dpf2(110f))
+
+        val statusLabel = LocaleController.getString(R.string.Online)
+        val titleW = titleTextPaint.measureText(previewUserName)
+        val statusW = statusTextPaint.measureText(statusLabel)
+        val maxTextW = maxOf(titleW, statusW)
+        val avatarPad = dpf2(3f)
+        val avatarSize = pillH - avatarPad * 2f
+        val adaptiveW = (avatarPad + avatarSize + dpf2(10f) + maxTextW + dpf2(16f)).coerceIn(dpf2(116f), fullW)
         val centerW = AndroidUtilities.lerp(fullW, adaptiveW, adaptiveProgress)
         val centerX = (fullAvailLeft + fullAvailRight) / 2f
         centerPillRect.set(centerX - centerW / 2f, pillTop, centerX + centerW / 2f, pillBottom)
         drawGlassPill(canvas, centerPillRect, pillR)
 
-        val subColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText)
-        statusTextPaint.color = subColor
-        dotPaint.color = iconColor
+        avatarReceiver.setImageCoords(
+            centerPillRect.left + avatarPad,
+            pillTop + avatarPad,
+            avatarSize,
+            avatarSize
+        )
+        avatarReceiver.draw(canvas)
 
-        val label = "online"
-        val labelW = statusTextPaint.measureText(label)
-        val leftAlignedX = centerPillRect.left + dpf2(16f) + labelW / 2f
-        val centeredTextX = centerPillRect.centerX()
-        val textCenterX = AndroidUtilities.lerp(leftAlignedX, centeredTextX, centerTitleProgress)
+        titleTextPaint.color = iconColor
+        statusTextPaint.color = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText)
 
-        canvas.drawCircle(textCenterX, centerPillRect.top + dpf2(13f), dpf2(1.8f), dotPaint)
-        val subBaseline = centerPillRect.top + dpf2(32f)
-        canvas.drawText(label, textCenterX - labelW / 2f, subBaseline, statusTextPaint)
+        val textAreaLeft = centerPillRect.left + avatarPad + avatarSize + dpf2(9f)
+        val textAreaRight = centerPillRect.right - dpf2(12f)
+        val centeredTitleX = ((textAreaLeft + textAreaRight - titleW) / 2f).coerceAtLeast(textAreaLeft)
+        val centeredStatusX = ((textAreaLeft + textAreaRight - statusW) / 2f).coerceAtLeast(textAreaLeft)
+
+        val titleX = AndroidUtilities.lerp(textAreaLeft, centeredTitleX, centerTitleProgress)
+        val statusX = AndroidUtilities.lerp(textAreaLeft, centeredStatusX, centerTitleProgress)
+
+        canvas.drawText(previewUserName, titleX, centerPillRect.top + dpf2(20.5f), titleTextPaint)
+        canvas.drawText(statusLabel, statusX, centerPillRect.top + dpf2(35.5f), statusTextPaint)
 
         canvas.restore()
     }
