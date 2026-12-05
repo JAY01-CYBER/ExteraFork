@@ -3618,7 +3618,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         padding = dp(12f);
         audioVideoSendButton.setPadding(padding, padding, padding, padding);
         audioVideoButtonContainer.addView(audioVideoSendButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
-        audioVideoSendButton.setTranslationX(dpf2(SIDE_MARGIN * 2));
+        audioVideoSendButton.setTranslationX(ExteraConfig.getIosStyledInputField() ? 0 : dpf2(SIDE_MARGIN * 2));
 
         cancelBotButton = new ImageView(context);
         cancelBotButton.setVisibility(INVISIBLE);
@@ -4797,7 +4797,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             updateMessageTextParams();
         }
         attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + offset);
-        audioVideoSendButton.setTranslationX(offset + (audioVideoButtonContainerForbidden ? 0 : dpf2(SIDE_MARGIN * 2)));
+        audioVideoSendButton.setTranslationX(offset + (audioVideoButtonContainerForbidden || ExteraConfig.getIosStyledInputField() ? 0 : dpf2(SIDE_MARGIN * 2)));
         if (botButton != null) {
             botButton.setTranslationX(offset);
         }
@@ -7226,7 +7226,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateAudioVideoOutlineColors(color);
         audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
         audioVideoSendButton.invalidate();
-        audioVideoSendButton.setTranslationX(audioVideoButtonContainerForbidden ? 0 : dpf2(SIDE_MARGIN * 2));
+        audioVideoSendButton.setTranslationX(audioVideoButtonContainerForbidden || ExteraConfig.getIosStyledInputField() ? 0 : dpf2(SIDE_MARGIN * 2));
         if (expandStickersButton != null) {
             expandStickersButton.setTranslationX(audioVideoButtonContainerForbidden ? 0 : dpf2(SIDE_MARGIN * 2));
         }
@@ -9445,6 +9445,16 @@ public class ChatActivityEnterView extends FrameLayout implements
     private int lastAttachVisible;
     private boolean iosInputLayoutApplied = false;
 
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        if (visibility != VISIBLE) {
+            onIosSplitInputStateChanged(false, false);
+        } else if (ExteraConfig.getIosStyledInputField() && !isStories) {
+            applyIosStyledInputFieldLayout(lastAttachVisible);
+        }
+    }
+
     private boolean applyIosStyledInputFieldLayout(int attachVisible) {
         boolean iosStyle = ExteraConfig.getIosStyledInputField() && !isStories && attachButton != null;
         if (!iosStyle) {
@@ -9492,8 +9502,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         iosInputLayoutApplied = true;
-        boolean hasLeftAttach = attachButton.getVisibility() == VISIBLE && !recordingAudioVideo && recordInterfaceState == 0;
-        boolean hasRightCircle = editingMessageObject == null && !isLiveComment && sendButtonContainer != null && sendButtonContainer.getVisibility() == VISIBLE;
+        boolean viewVisible = getVisibility() == VISIBLE;
+        boolean hasLeftAttach = viewVisible && attachButton.getVisibility() == VISIBLE && !recordingAudioVideo && recordInterfaceState == 0;
+        boolean hasRightCircle = viewVisible && editingMessageObject == null && !isLiveComment && sendButtonContainer != null && sendButtonContainer.getVisibility() == VISIBLE;
         onIosSplitInputStateChanged(hasLeftAttach, hasRightCircle);
 
         if (attachButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
@@ -9514,21 +9525,25 @@ public class ChatActivityEnterView extends FrameLayout implements
                 attachLayout.setLayoutParams(alp);
             }
         }
+        int pillStartX = hasLeftAttach ? dp(56) : 0;
         if (senderSelectView != null) {
-            senderSelectView.setTranslationX(hasLeftAttach ? dp(56) : 0);
+            senderSelectView.setTranslationX(pillStartX + dp(6));
         }
         if (sendButton != null) {
-            sendButton.setTranslationX(hasRightCircle ? dpf2(SIDE_MARGIN * 2) : 0);
+            sendButton.setTranslationX(0);
         }
-        final int rightPillGap = hasRightCircle ? dp(8) : 0;
+        final int rightPillGap = hasRightCircle ? dp(12) : 0;
+        int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE
+                || notifyButton != null && notifyButton.getVisibility() == VISIBLE
+                || scheduledButton != null && scheduledButton.getTag() != null
+                || botCommandsMenuButton != null && botCommandsMenuButton.getVisibility() == VISIBLE)
+                ? dp(DEFAULT_HEIGHT) : 0;
         if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             int pad = dp(11f);
             if (emojiButton.getPaddingLeft() != pad) {
                 emojiButton.setPadding(pad, pad, pad, pad);
             }
             FrameLayout.LayoutParams ep = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
-            int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
-                    ? dp(DEFAULT_HEIGHT) : 0;
             int rightOffset = rightPillGap + extraBtns;
             if (ep.gravity != (Gravity.BOTTOM | Gravity.RIGHT) || ep.rightMargin != rightOffset) {
                 ep.gravity = Gravity.BOTTOM | Gravity.RIGHT;
@@ -9539,13 +9554,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
-        int sendAsExtra = (senderSelectView != null && senderSelectView.getVisibility() == VISIBLE) ? dp(38) : 0;
-        int newLeftMargin = (hasLeftAttach ? dp(72) : dp(16)) + sendAsExtra;
-        int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
-                ? dp(DEFAULT_HEIGHT) : 0;
+        int sendAsExtra = (senderSelectView != null && senderSelectView.getVisibility() == VISIBLE) ? dp(42) : 0;
+        int newLeftMargin = pillStartX + dp(18) + sendAsExtra;
         int newRightMargin = (emojiButton != null && emojiButton.getVisibility() == VISIBLE)
                 ? dp(DEFAULT_HEIGHT + 2) + rightPillGap + extraBtns
-                : dp(14) + rightPillGap;
+                : dp(14) + rightPillGap + extraBtns;
 
         if (layoutParams.leftMargin != newLeftMargin || layoutParams.rightMargin != newRightMargin) {
             layoutParams.leftMargin = newLeftMargin;

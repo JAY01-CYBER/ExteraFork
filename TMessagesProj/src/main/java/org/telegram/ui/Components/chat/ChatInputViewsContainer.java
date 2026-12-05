@@ -312,17 +312,18 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         final int baseRight = Math.round(inputBubbleOffsetRight);
         final int circleSize = dp(48);
         final int gap = dp(8);
+        final int leftOuterInset = dp(7);
+        final int rightOuterInset = dp(11);
         final int effectiveLeft = iosSplitPlusVisible
-            ? Math.max(baseLeft, baseLeft + circleSize + gap)
+            ? Math.max(baseLeft, baseLeft + leftOuterInset + circleSize + gap)
             : baseLeft;
         final int effectiveRight = iosSplitMicVisible
-            ? Math.max(baseRight, baseRight + circleSize + gap)
+            ? Math.max(baseRight, baseRight + rightOuterInset + circleSize + gap)
             : baseRight;
 
-        final int outerInset = dp(7);
         if (iosSplitPlusVisible && drawInputBackground && plusBubbleDrawable != null) {
             final int circleTop = blurTop + (int) bubbleInputTranlationY + Math.max(0, inputBubbleHeightRound - circleSize);
-            final int leftEdge = baseLeft + outerInset;
+            final int leftEdge = baseLeft + leftOuterInset;
             tmpPlusRect.set(leftEdge, circleTop, leftEdge + circleSize, circleTop + circleSize);
             plusBubbleDrawable.setBounds(tmpPlusRect);
             plusBubbleDrawable.draw(canvas);
@@ -330,7 +331,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         if (iosSplitMicVisible && drawInputBackground && micBubbleDrawable != null) {
             final int circleTop = blurTop + (int) bubbleInputTranlationY + Math.max(0, inputBubbleHeightRound - circleSize);
-            final int rightEdge = getMeasuredWidth() - baseRight - outerInset;
+            final int rightEdge = getMeasuredWidth() - baseRight - rightOuterInset;
             tmpMicRect.set(rightEdge - circleSize, circleTop, rightEdge, circleTop + circleSize);
             micBubbleDrawable.setBounds(tmpMicRect);
             micBubbleDrawable.draw(canvas);
