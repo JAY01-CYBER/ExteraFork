@@ -319,16 +319,18 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             ? Math.max(baseRight, baseRight + circleSize + gap)
             : baseRight;
 
+        final int outerInset = dp(7);
         if (iosSplitPlusVisible && drawInputBackground && plusBubbleDrawable != null) {
             final int circleTop = blurTop + (int) bubbleInputTranlationY + Math.max(0, inputBubbleHeightRound - circleSize);
-            tmpPlusRect.set(baseLeft, circleTop, baseLeft + circleSize, circleTop + circleSize);
+            final int leftEdge = baseLeft + outerInset;
+            tmpPlusRect.set(leftEdge, circleTop, leftEdge + circleSize, circleTop + circleSize);
             plusBubbleDrawable.setBounds(tmpPlusRect);
             plusBubbleDrawable.draw(canvas);
         }
 
         if (iosSplitMicVisible && drawInputBackground && micBubbleDrawable != null) {
             final int circleTop = blurTop + (int) bubbleInputTranlationY + Math.max(0, inputBubbleHeightRound - circleSize);
-            final int rightEdge = getMeasuredWidth() - baseRight;
+            final int rightEdge = getMeasuredWidth() - baseRight - outerInset;
             tmpMicRect.set(rightEdge - circleSize, circleTop, rightEdge, circleTop + circleSize);
             micBubbleDrawable.setBounds(tmpMicRect);
             micBubbleDrawable.draw(canvas);

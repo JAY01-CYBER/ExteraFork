@@ -9454,6 +9454,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (senderSelectView != null) {
                     senderSelectView.setTranslationX(0);
                 }
+                if (sendButton != null) {
+                    sendButton.setTranslationX(0);
+                }
                 if (attachLayout != null && attachLayout.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                     FrameLayout.LayoutParams alp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
                     if (alp.rightMargin != dp(DEFAULT_HEIGHT)) {
@@ -9513,6 +9516,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (senderSelectView != null) {
             senderSelectView.setTranslationX(hasLeftAttach ? dp(56) : 0);
+        }
+        if (sendButton != null) {
+            sendButton.setTranslationX(hasRightCircle ? dpf2(SIDE_MARGIN * 2) : 0);
         }
         final int rightPillGap = hasRightCircle ? dp(8) : 0;
         if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
