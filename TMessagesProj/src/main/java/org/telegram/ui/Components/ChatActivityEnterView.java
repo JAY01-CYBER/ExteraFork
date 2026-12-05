@@ -8837,7 +8837,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, attachInInput ? 1.0f : 0.5f));
                                 animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, attachInInput ? 1.0f : 0.5f));
                             }
-                        } else if (attachButton != null) {
+                        } else if (attachButton != null && !(ExteraConfig.getIosStyledInputField() && !isStories)) {
                             animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
                             animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
                             animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
@@ -9004,7 +9004,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 attachButton.setScaleX(attachInInput ? 1.0f : 0.5f);
                                 attachButton.setScaleY(attachInInput ? 1.0f : 0.5f);
                             }
-                        } else if (attachButton != null) {
+                        } else if (attachButton != null && !(ExteraConfig.getIosStyledInputField() && !isStories)) {
                             attachButton.setAlpha(attachButtonAlpha = 0.0f);
                             attachButton.setScaleX(0.5f);
                             attachButton.setScaleY(0.5f);
@@ -9462,6 +9462,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                 }
                 if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                    int pad = dp(9.5f);
+                    emojiButton.setPadding(pad, pad, pad, pad);
                     FrameLayout.LayoutParams ep = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
                     ep.gravity = Gravity.BOTTOM | Gravity.LEFT;
                     ep.leftMargin = dp(SIDE_MARGIN);
@@ -9487,9 +9489,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         iosInputLayoutApplied = true;
-        boolean hasLeftAttach = (attachVisible == 1 || attachVisible == 2) && attachButton.getVisibility() == VISIBLE;
-        boolean hasRightMic = audioVideoButtonContainer != null && audioVideoButtonContainer.getVisibility() == VISIBLE && editingMessageObject == null;
-        onIosSplitInputStateChanged(hasLeftAttach, hasRightMic);
+        boolean hasLeftAttach = attachButton.getVisibility() == VISIBLE && !recordingAudioVideo && recordInterfaceState == 0;
+        boolean hasRightCircle = editingMessageObject == null && !isLiveComment && sendButtonContainer != null && sendButtonContainer.getVisibility() == VISIBLE;
+        onIosSplitInputStateChanged(hasLeftAttach, hasRightCircle);
 
         if (attachButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams ap = (FrameLayout.LayoutParams) attachButton.getLayoutParams();
@@ -9504,16 +9506,20 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (attachLayout != null && attachLayout.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams alp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
-            if (alp.rightMargin != 0) {
-                alp.rightMargin = 0;
+            if (alp.rightMargin != dp(8)) {
+                alp.rightMargin = dp(8);
                 attachLayout.setLayoutParams(alp);
             }
         }
         if (senderSelectView != null) {
             senderSelectView.setTranslationX(hasLeftAttach ? dp(56) : 0);
         }
-        final int rightPillGap = hasRightMic ? dp(10) : 0;
+        final int rightPillGap = hasRightCircle ? dp(8) : 0;
         if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            int pad = dp(11f);
+            if (emojiButton.getPaddingLeft() != pad) {
+                emojiButton.setPadding(pad, pad, pad, pad);
+            }
             FrameLayout.LayoutParams ep = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
             int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
                     ? dp(DEFAULT_HEIGHT) : 0;
@@ -9528,7 +9534,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
         int sendAsExtra = (senderSelectView != null && senderSelectView.getVisibility() == VISIBLE) ? dp(38) : 0;
-        int newLeftMargin = (hasLeftAttach ? dp(74) : dp(18)) + sendAsExtra;
+        int newLeftMargin = (hasLeftAttach ? dp(72) : dp(16)) + sendAsExtra;
         int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
                 ? dp(DEFAULT_HEIGHT) : 0;
         int newRightMargin = (emojiButton != null && emojiButton.getVisibility() == VISIBLE)
@@ -15862,6 +15868,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void updateAttachButtonTranslationX() {
         if (attachButton == null) return;
+        if (ExteraConfig.getIosStyledInputField() && !isStories) {
+            attachButton.setTranslationX(0);
+            return;
+        }
         attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + (sendButton != null ? (
             -Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT + 12)) * sendButton.getAlpha()
         ) : 0));

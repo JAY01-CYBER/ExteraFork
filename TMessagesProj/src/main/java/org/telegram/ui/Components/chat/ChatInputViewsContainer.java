@@ -92,7 +92,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void setInputPlusBubbleDrawable(BlurredBackgroundDrawable drawable) {
         plusBubbleDrawable = drawable;
         if (plusBubbleDrawable != null) {
-            plusBubbleDrawable.setPadding(dp(7));
             plusBubbleDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
         }
     }
@@ -100,7 +99,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void setInputMicBubbleDrawable(BlurredBackgroundDrawable drawable) {
         micBubbleDrawable = drawable;
         if (micBubbleDrawable != null) {
-            micBubbleDrawable.setPadding(dp(7));
             micBubbleDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
         }
     }
@@ -312,30 +310,26 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
         final int baseLeft = Math.round(inputBubbleOffsetLeft);
         final int baseRight = Math.round(inputBubbleOffsetRight);
+        final int circleSize = dp(48);
+        final int gap = dp(8);
         final int effectiveLeft = iosSplitPlusVisible
-            ? Math.max(baseLeft, dp(56))
+            ? Math.max(baseLeft, baseLeft + circleSize + gap)
             : baseLeft;
         final int effectiveRight = iosSplitMicVisible
-            ? Math.max(baseRight, dp(56))
+            ? Math.max(baseRight, baseRight + circleSize + gap)
             : baseRight;
 
         if (iosSplitPlusVisible && drawInputBackground && plusBubbleDrawable != null) {
-            final int circleSize = dp(48);
-            final int circleTop = Math.max(0, inputBubbleHeightRound - circleSize);
-            tmpPlusRect.set(baseLeft, circleTop, baseLeft + circleSize + dp(14), inputBubbleHeightRound);
-            tmpPlusRect.inset(0, -dp(7));
-            tmpPlusRect.offset(0, blurTop + (int) bubbleInputTranlationY);
+            final int circleTop = blurTop + (int) bubbleInputTranlationY + Math.max(0, inputBubbleHeightRound - circleSize);
+            tmpPlusRect.set(baseLeft, circleTop, baseLeft + circleSize, circleTop + circleSize);
             plusBubbleDrawable.setBounds(tmpPlusRect);
             plusBubbleDrawable.draw(canvas);
         }
 
         if (iosSplitMicVisible && drawInputBackground && micBubbleDrawable != null) {
-            final int circleSize = dp(48);
-            final int circleTop = Math.max(0, inputBubbleHeightRound - circleSize);
+            final int circleTop = blurTop + (int) bubbleInputTranlationY + Math.max(0, inputBubbleHeightRound - circleSize);
             final int rightEdge = getMeasuredWidth() - baseRight;
-            tmpMicRect.set(rightEdge - circleSize - dp(14), circleTop, rightEdge, inputBubbleHeightRound);
-            tmpMicRect.inset(0, -dp(7));
-            tmpMicRect.offset(0, blurTop + (int) bubbleInputTranlationY);
+            tmpMicRect.set(rightEdge - circleSize, circleTop, rightEdge, circleTop + circleSize);
             micBubbleDrawable.setBounds(tmpMicRect);
             micBubbleDrawable.draw(canvas);
         }
