@@ -834,7 +834,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE ? dp(textLeftDp) + textOffsetX : dp((glassMode ? 12 : 0) + avatarInset)) + rightAvatarPadding;
         int titleLeft = l;
         int subLeft = l;
-        if (ExteraConfig.getCenterTitle() && getSubtitleTextView().getVisibility() != GONE) {
+        if (com.exteragram.messenger.ExteraConfig.getCenterTitle() && getSubtitleTextView().getVisibility() != GONE) {
             int titleW = titleTextView != null ? titleTextView.getMeasuredWidth() : 0;
             int subW = subtitleTextView != null ? subtitleTextView.getMeasuredWidth() : (animatedSubtitleTextView != null ? animatedSubtitleTextView.getMeasuredWidth() : 0);
             int maxTextW = Math.max(titleW, subW);
