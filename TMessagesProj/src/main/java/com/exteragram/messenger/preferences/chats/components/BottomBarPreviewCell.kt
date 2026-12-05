@@ -154,9 +154,7 @@ class BottomBarPreviewCell(context: Context) : View(context), CustomPreferenceCe
             glassStrokePaint.alpha = if (isDark) 36 else 185
 
             iconPaint.alpha = plusAlpha
-            val arm = dpf2(6.5f) * iosInputProgress
-            canvas.drawLine(plusCx - arm, plusCy, plusCx + arm, plusCy, iconPaint)
-            canvas.drawLine(plusCx, plusCy - arm, plusCx, plusCy + arm, iconPaint)
+            drawAttachGlyph(canvas, plusCx, plusCy)
             iconPaint.alpha = 255
         }
 

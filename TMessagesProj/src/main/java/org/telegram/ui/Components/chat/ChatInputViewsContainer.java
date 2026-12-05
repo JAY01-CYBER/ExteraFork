@@ -78,8 +78,10 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public boolean drawInputBackground = true;
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     public BlurredBackgroundDrawable plusBubbleDrawable;
+    public BlurredBackgroundDrawable micBubbleDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
     private boolean iosSplitPlusVisible;
+    private boolean iosSplitMicVisible;
 
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
@@ -95,9 +97,18 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
     }
 
-    public void setIosSplitPlusVisible(boolean visible) {
-        if (iosSplitPlusVisible != visible) {
-            iosSplitPlusVisible = visible;
+    public void setInputMicBubbleDrawable(BlurredBackgroundDrawable drawable) {
+        micBubbleDrawable = drawable;
+        if (micBubbleDrawable != null) {
+            micBubbleDrawable.setPadding(dp(7));
+            micBubbleDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
+        }
+    }
+
+    public void setIosSplitInputState(boolean attachCircleVisible, boolean micCircleVisible) {
+        if (iosSplitPlusVisible != attachCircleVisible || iosSplitMicVisible != micCircleVisible) {
+            iosSplitPlusVisible = attachCircleVisible;
+            iosSplitMicVisible = micCircleVisible;
             invalidate();
         }
     }
@@ -118,6 +129,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         }
         if (plusBubbleDrawable != null) {
             plusBubbleDrawable.updateColors();
+        }
+        if (micBubbleDrawable != null) {
+            micBubbleDrawable.updateColors();
         }
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
@@ -283,6 +297,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     private final Rect tmpRect = new Rect();
     private final Rect tmpPlusRect = new Rect();
+    private final Rect tmpMicRect = new Rect();
     private final RectF tmpRectF = new RectF();
 
     @Override
@@ -296,24 +311,39 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
         final int baseLeft = Math.round(inputBubbleOffsetLeft);
+        final int baseRight = Math.round(inputBubbleOffsetRight);
         final int effectiveLeft = iosSplitPlusVisible
             ? Math.max(baseLeft, dp(56))
             : baseLeft;
+        final int effectiveRight = iosSplitMicVisible
+            ? Math.max(baseRight, dp(56))
+            : baseRight;
 
         if (iosSplitPlusVisible && drawInputBackground && plusBubbleDrawable != null) {
-            final int plusSize = dp(48);
-            final int plusTop = Math.max(0, inputBubbleHeightRound - plusSize);
-            tmpPlusRect.set(baseLeft, plusTop, baseLeft + plusSize + dp(14), inputBubbleHeightRound);
+            final int circleSize = dp(48);
+            final int circleTop = Math.max(0, inputBubbleHeightRound - circleSize);
+            tmpPlusRect.set(baseLeft, circleTop, baseLeft + circleSize + dp(14), inputBubbleHeightRound);
             tmpPlusRect.inset(0, -dp(7));
             tmpPlusRect.offset(0, blurTop + (int) bubbleInputTranlationY);
             plusBubbleDrawable.setBounds(tmpPlusRect);
             plusBubbleDrawable.draw(canvas);
         }
 
+        if (iosSplitMicVisible && drawInputBackground && micBubbleDrawable != null) {
+            final int circleSize = dp(48);
+            final int circleTop = Math.max(0, inputBubbleHeightRound - circleSize);
+            final int rightEdge = getMeasuredWidth() - baseRight;
+            tmpMicRect.set(rightEdge - circleSize - dp(14), circleTop, rightEdge, inputBubbleHeightRound);
+            tmpMicRect.inset(0, -dp(7));
+            tmpMicRect.offset(0, blurTop + (int) bubbleInputTranlationY);
+            micBubbleDrawable.setBounds(tmpMicRect);
+            micBubbleDrawable.draw(canvas);
+        }
+
         tmpRect.set(
             effectiveLeft,
             0,
-            getMeasuredWidth() - Math.round(inputBubbleOffsetRight),
+            getMeasuredWidth() - effectiveRight,
             inputBubbleHeightRound
         );
         tmpRect.inset(0, -dp(7));
@@ -377,6 +407,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (plusBubbleDrawable != null) {
             plusBubbleDrawable.setAlpha(alpha);
         }
+        if (micBubbleDrawable != null) {
+            micBubbleDrawable.setAlpha(alpha);
+        }
     }
 
     private void checkDrawableBounds() {
@@ -407,6 +440,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
             captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
                 || (iosSplitPlusVisible && plusBubbleDrawable != null && plusBubbleDrawable.getAlpha() == 255 && plusBubbleDrawable.getBounds().contains(x, y))
+                || (iosSplitMicVisible && micBubbleDrawable != null && micBubbleDrawable.getAlpha() == 255 && micBubbleDrawable.getBounds().contains(x, y))
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }

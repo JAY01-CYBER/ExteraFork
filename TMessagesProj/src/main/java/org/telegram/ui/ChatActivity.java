@@ -5080,6 +5080,8 @@ public class ChatActivity extends BaseFragment implements
             glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
         chatInputViewsContainer.setInputPlusBubbleDrawable(
             glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        chatInputViewsContainer.setInputMicBubbleDrawable(
+            glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
             glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider));
 
@@ -8205,9 +8207,9 @@ public class ChatActivity extends BaseFragment implements
             }
 
             @Override
-            protected void onIosSplitInputStateChanged(boolean splitActive) {
+            protected void onIosSplitInputStateChanged(boolean attachCircleVisible, boolean micCircleVisible) {
                 if (chatInputViewsContainer != null) {
-                    chatInputViewsContainer.setIosSplitPlusVisible(splitActive);
+                    chatInputViewsContainer.setIosSplitInputState(attachCircleVisible, micCircleVisible);
                 }
             }
 

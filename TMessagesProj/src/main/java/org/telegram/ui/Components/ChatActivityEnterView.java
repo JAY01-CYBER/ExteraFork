@@ -3396,7 +3396,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
-                if (!audioVideoButtonContainerForbidden) {
+                if (!audioVideoButtonContainerForbidden && !ExteraConfig.getIosStyledInputField()) {
                     float s = 1;
                     if (expandStickersButton != null) {
                         if (expandStickersButton.getVisibility() == View.VISIBLE) {
@@ -7222,7 +7222,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden ? 0.5f : 1.0f);
         audioVideoButtonContainer.invalidate();
-        var color = audioVideoButtonContainerForbidden ? getThemedColor(Theme.key_glass_defaultIcon) : Theme.isCurrentThemeMonet(resourcesProvider) ? getThemedColor(Theme.key_chats_actionIcon) : Color.WHITE;
+        var color = (audioVideoButtonContainerForbidden || ExteraConfig.getIosStyledInputField()) ? getThemedColor(Theme.key_glass_defaultIcon) : Theme.isCurrentThemeMonet(resourcesProvider) ? getThemedColor(Theme.key_chats_actionIcon) : Color.WHITE;
         updateAudioVideoOutlineColors(color);
         audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
         audioVideoSendButton.invalidate();
@@ -9439,40 +9439,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
-    protected void onIosSplitInputStateChanged(boolean splitActive) {
-    }
-
-    private android.graphics.drawable.Drawable createIosPlusDrawable() {
-        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(dpf2(2.0f));
-        p.setStrokeCap(Paint.Cap.ROUND);
-        return new android.graphics.drawable.Drawable() {
-            @Override
-            public void draw(@NonNull Canvas canvas) {
-                p.setColor(getThemedColor(Theme.key_glass_defaultIcon));
-                float cx = getBounds().exactCenterX();
-                float cy = getBounds().exactCenterY();
-                float arm = dpf2(7.5f);
-                canvas.drawLine(cx - arm, cy, cx + arm, cy, p);
-                canvas.drawLine(cx, cy - arm, cx, cy + arm, p);
-            }
-
-            @Override
-            public void setAlpha(int alpha) {
-                p.setAlpha(alpha);
-            }
-
-            @Override
-            public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {
-                p.setColorFilter(colorFilter);
-            }
-
-            @Override
-            public int getOpacity() {
-                return android.graphics.PixelFormat.TRANSLUCENT;
-            }
-        };
+    protected void onIosSplitInputStateChanged(boolean attachCircleVisible, boolean micCircleVisible) {
     }
 
     private int lastAttachVisible;
@@ -9481,7 +9448,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private boolean applyIosStyledInputFieldLayout(int attachVisible) {
         boolean iosStyle = ExteraConfig.getIosStyledInputField() && !isStories && attachButton != null;
         if (!iosStyle) {
-            onIosSplitInputStateChanged(false);
+            onIosSplitInputStateChanged(false, false);
             if (iosInputLayoutApplied) {
                 iosInputLayoutApplied = false;
                 if (senderSelectView != null) {
@@ -9521,7 +9488,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         iosInputLayoutApplied = true;
         boolean hasLeftAttach = (attachVisible == 1 || attachVisible == 2) && attachButton.getVisibility() == VISIBLE;
-        onIosSplitInputStateChanged(hasLeftAttach);
+        boolean hasRightMic = audioVideoButtonContainer != null && audioVideoButtonContainer.getVisibility() == VISIBLE && editingMessageObject == null;
+        onIosSplitInputStateChanged(hasLeftAttach, hasRightMic);
 
         if (attachButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams ap = (FrameLayout.LayoutParams) attachButton.getLayoutParams();
@@ -9529,7 +9497,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ap.gravity = Gravity.BOTTOM | Gravity.LEFT;
                 ap.leftMargin = 0;
                 ap.rightMargin = 0;
-                attachButton.setImageDrawable(createIosPlusDrawable());
+                attachButton.setImageResource(R.drawable.msg_input_attach2);
                 ThemeBind.selectorBackground(attachButton, Theme.createSimpleSelectorCircleDrawable(dp(DEFAULT_HEIGHT), 0, getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
                 attachButton.setLayoutParams(ap);
             }
@@ -9544,10 +9512,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (senderSelectView != null) {
             senderSelectView.setTranslationX(hasLeftAttach ? dp(56) : 0);
         }
+        final int rightPillGap = hasRightMic ? dp(10) : 0;
         if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams ep = (FrameLayout.LayoutParams) emojiButton.getLayoutParams();
-            int rightOffset = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
+            int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
                     ? dp(DEFAULT_HEIGHT) : 0;
+            int rightOffset = rightPillGap + extraBtns;
             if (ep.gravity != (Gravity.BOTTOM | Gravity.RIGHT) || ep.rightMargin != rightOffset) {
                 ep.gravity = Gravity.BOTTOM | Gravity.RIGHT;
                 ep.leftMargin = 0;
@@ -9558,10 +9528,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
         int sendAsExtra = (senderSelectView != null && senderSelectView.getVisibility() == VISIBLE) ? dp(38) : 0;
-        int newLeftMargin = (hasLeftAttach ? dp(70) : dp(16)) + sendAsExtra;
+        int newLeftMargin = (hasLeftAttach ? dp(74) : dp(18)) + sendAsExtra;
+        int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null)
+                ? dp(DEFAULT_HEIGHT) : 0;
         int newRightMargin = (emojiButton != null && emojiButton.getVisibility() == VISIBLE)
-                ? dp(DEFAULT_HEIGHT + SIDE_MARGIN + 2) + ((botButton != null && botButton.getVisibility() == VISIBLE || notifyButton != null && notifyButton.getVisibility() == VISIBLE || scheduledButton != null && scheduledButton.getTag() != null) ? dp(DEFAULT_HEIGHT) : 0)
-                : dp(SIDE_MARGIN + 2);
+                ? dp(DEFAULT_HEIGHT + 2) + rightPillGap + extraBtns
+                : dp(14) + rightPillGap;
 
         if (layoutParams.leftMargin != newLeftMargin || layoutParams.rightMargin != newRightMargin) {
             layoutParams.leftMargin = newLeftMargin;
@@ -11248,7 +11220,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (botKeyboardView != null) {
             botKeyboardView.updateColors();
         }
-        int audioVideoColor = audioVideoButtonContainerForbidden ? getThemedColor(Theme.key_glass_defaultIcon) : Theme.isCurrentThemeMonet(resourcesProvider) ? getThemedColor(Theme.key_chats_actionIcon) : Color.WHITE;
+        int audioVideoColor = (audioVideoButtonContainerForbidden || ExteraConfig.getIosStyledInputField()) ? getThemedColor(Theme.key_glass_defaultIcon) : Theme.isCurrentThemeMonet(resourcesProvider) ? getThemedColor(Theme.key_chats_actionIcon) : Color.WHITE;
         updateAudioVideoOutlineColors(audioVideoColor);
         if (emojiButton != null && audioVideoSendButton != null) {
             emojiButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_glass_defaultIcon), PorterDuff.Mode.SRC_IN));
