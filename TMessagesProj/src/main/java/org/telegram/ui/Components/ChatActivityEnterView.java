@@ -6878,7 +6878,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         topView = view;
-        addView(topView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.TOP | Gravity.LEFT));
+        boolean iosTop = ExteraConfig.getIosStyledInputField() && !isStories;
+        int topSideInset = iosTop ? dp(60) : 0;
+        addView(topView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.TOP | Gravity.LEFT, topSideInset, 0, topSideInset, 0));
         needShowTopView = false;
 
         checkUi_TopViewVisibility();
@@ -9495,6 +9497,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                     mp.leftMargin = dp(52);
                     messageEditText.setLayoutParams(mp);
                 }
+                if (topView != null && topView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topView.getLayoutParams();
+                    if (tp.leftMargin != 0 || tp.rightMargin != 0) {
+                        tp.leftMargin = 0;
+                        tp.rightMargin = 0;
+                        topView.setLayoutParams(tp);
+                    }
+                }
             }
             return false;
         }
@@ -9516,14 +9526,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 attachButton.setLayoutParams(ap);
             }
         }
-        if (attachLayout != null && attachLayout.getLayoutParams() instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams alp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
-            if (alp.rightMargin != dp(8)) {
-                alp.rightMargin = dp(8);
-                attachLayout.setLayoutParams(alp);
-            }
-        }
-        final int rightPillGap = hasRightCircle ? dp(12) : 0;
+        final int rightPillGap = hasRightCircle ? dp(3) : 0;
         if (attachLayout != null && attachLayout.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams alp = (FrameLayout.LayoutParams) attachLayout.getLayoutParams();
             if (alp.rightMargin != rightPillGap) {
@@ -9532,6 +9535,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         int pillStartX = hasLeftAttach ? dp(56) : 0;
+        if (topView != null && topView.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams tp = (FrameLayout.LayoutParams) topView.getLayoutParams();
+            int topLeft = hasLeftAttach ? dp(60) : dp(4);
+            int topRight = hasRightCircle ? dp(60) : dp(4);
+            if (tp.leftMargin != topLeft || tp.rightMargin != topRight) {
+                tp.leftMargin = topLeft;
+                tp.rightMargin = topRight;
+                topView.setLayoutParams(tp);
+            }
+        }
         if (senderSelectView != null) {
             senderSelectView.setTranslationX(pillStartX);
         }
@@ -9541,10 +9554,16 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (sendButton != null) {
             sendButton.setTranslationX(0);
         }
-        int extraBtns = (botButton != null && botButton.getVisibility() == VISIBLE
-                || notifyButton != null && notifyButton.getVisibility() == VISIBLE
-                || scheduledButton != null && scheduledButton.getTag() != null)
-                ? dp(DEFAULT_HEIGHT) : 0;
+        int visibleAttachBtns = 0;
+        if (attachLayout != null) {
+            for (int i = 0; i < attachLayout.getChildCount(); i++) {
+                View child = attachLayout.getChildAt(i);
+                if (child != null && child.getVisibility() == VISIBLE) {
+                    visibleAttachBtns++;
+                }
+            }
+        }
+        int extraBtns = visibleAttachBtns * dp(42);
         if (emojiButton != null && emojiButton.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             int pad = dp(11f);
             if (emojiButton.getPaddingLeft() != pad) {
@@ -9565,10 +9584,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
             newLeftMargin = pillStartX + dp(14) + botCommandsMenuButton.getMeasuredWidth();
         } else if (senderSelectView != null && senderSelectView.getVisibility() == VISIBLE) {
-            newLeftMargin = pillStartX + dp(50);
+            newLeftMargin = pillStartX + dp(54);
         }
         int newRightMargin = (emojiButton != null && emojiButton.getVisibility() == VISIBLE)
-                ? dp(DEFAULT_HEIGHT + 2) + rightPillGap + extraBtns
+                ? dp(DEFAULT_HEIGHT) + rightPillGap + extraBtns
                 : dp(20) + rightPillGap + extraBtns;
 
         if (layoutParams.leftMargin != newLeftMargin || layoutParams.rightMargin != newRightMargin) {
@@ -15625,7 +15644,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 int width = senderSelectView.getLayoutParams().width, height = senderSelectView.getLayoutParams().height;
                 senderSelectView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
                 senderSelectView.setTranslationX(pillStartX);
-                leftMargin = pillStartX + dp(14) + width;
+                leftMargin = pillStartX + dp(18) + width;
             }
             if (deleteRichDraftButton != null) {
                 ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = pillStartX + dp(4);
