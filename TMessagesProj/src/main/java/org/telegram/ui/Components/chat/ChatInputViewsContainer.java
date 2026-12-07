@@ -17,7 +17,6 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 
-import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
@@ -26,8 +25,8 @@ import org.telegram.ui.Components.inset.InAppKeyboardInsetView;
 import org.telegram.ui.Components.inset.WindowInsetsProvider;
 
 public class ChatInputViewsContainer extends FrameLayout implements Theme.Colorable {
-    public static final int INPUT_BUBBLE_RADIUS = 24;
-    public static final int INPUT_KEYBOARD_RADIUS = 20;
+    public static final int INPUT_BUBBLE_RADIUS = 22;
+    public static final int INPUT_KEYBOARD_RADIUS = 29;
 
     public static final int INPUT_BUBBLE_BOTTOM = 9;
 
@@ -77,29 +76,11 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     public boolean drawInputBackground = true;
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
-    public BlurredBackgroundDrawable plusBubbleDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
-    private boolean iosSplitPlusVisible;
-
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
         blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
-    }
-
-    public void setInputPlusBubbleDrawable(BlurredBackgroundDrawable drawable) {
-        plusBubbleDrawable = drawable;
-        if (plusBubbleDrawable != null) {
-            plusBubbleDrawable.setPadding(dp(7));
-            plusBubbleDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
-        }
-    }
-
-    public void setIosSplitPlusVisible(boolean visible) {
-        if (iosSplitPlusVisible != visible) {
-            iosSplitPlusVisible = visible;
-            invalidate();
-        }
     }
 
     public void setUnderKeyboardBackgroundDrawable(BlurredBackgroundDrawable drawable) {
@@ -116,11 +97,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
-        if (plusBubbleDrawable != null) {
-            plusBubbleDrawable.updateColors();
-        }
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
+        }
+        if (leftBubbleDrawable != null) {
+            leftBubbleDrawable.updateColors();
+        }
+        if (rightBubbleDrawable != null) {
+            rightBubbleDrawable.updateColors();
         }
         invalidate();
     }
@@ -188,13 +172,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         if ((inAppKeyboardBubbleContainer.getVisibility() == VISIBLE) != needDrawInAppKeyboard) {
             inAppKeyboardBubbleContainer.setVisibility(needDrawInAppKeyboard ? VISIBLE : GONE);
-            if (needDrawInAppKeyboard && AndroidUtilities.isInMultiwindow) {
-                post(() -> {
-                    if (isAttachedToWindow()) {
-                        requestLayout();
-                    }
-                });
-            }
         }
 
         checkInAppKeyboardViewHeight();
@@ -282,7 +259,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     /* Render */
 
     private final Rect tmpRect = new Rect();
-    private final Rect tmpPlusRect = new Rect();
     private final RectF tmpRectF = new RectF();
 
     @Override
@@ -295,23 +271,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         );
 
         final int blurTop = getMeasuredHeight() - currentBlurredHeight;
-        final int baseLeft = Math.round(inputBubbleOffsetLeft);
-        final int effectiveLeft = iosSplitPlusVisible
-            ? Math.max(baseLeft, dp(56))
-            : baseLeft;
-
-        if (iosSplitPlusVisible && drawInputBackground && plusBubbleDrawable != null) {
-            final int plusSize = dp(48);
-            final int plusTop = Math.max(0, inputBubbleHeightRound - plusSize);
-            tmpPlusRect.set(baseLeft, plusTop, baseLeft + plusSize + dp(14), inputBubbleHeightRound);
-            tmpPlusRect.inset(0, -dp(7));
-            tmpPlusRect.offset(0, blurTop + (int) bubbleInputTranlationY);
-            plusBubbleDrawable.setBounds(tmpPlusRect);
-            plusBubbleDrawable.draw(canvas);
-        }
 
         tmpRect.set(
-            effectiveLeft,
+            Math.round(inputBubbleOffsetLeft),
             0,
             getMeasuredWidth() - Math.round(inputBubbleOffsetRight),
             inputBubbleHeightRound
@@ -322,6 +284,22 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
+
+
+        if (leftBubbleDrawable != null && leftBubbleSet) {
+            int bTop = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - BUBBLE_BUTTON_SIZE;
+            tmpRect2.set(leftBubbleLeft, bTop, leftBubbleRight, bTop + BUBBLE_BUTTON_SIZE);
+            leftBubbleDrawable.setBounds(tmpRect2);
+            leftBubbleDrawable.setAlpha(sideBubblesAlpha);
+            leftBubbleDrawable.draw(canvas);
+        }
+        if (rightBubbleDrawable != null && rightBubbleSet) {
+            int bTop = blurTop + (int) bubbleInputTranlationY + inputBubbleHeightRound - BUBBLE_BUTTON_SIZE;
+            tmpRect2.set(rightBubbleLeft, bTop, rightBubbleRight, bTop + BUBBLE_BUTTON_SIZE);
+            rightBubbleDrawable.setBounds(tmpRect2);
+            rightBubbleDrawable.setAlpha(sideBubblesAlpha);
+            rightBubbleDrawable.draw(canvas);
+        }
 
         if (needDrawInAppKeyboard) {
             underKeyboardBackgroundDrawable.draw(canvas);
@@ -374,9 +352,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setAlpha(alpha);
         }
-        if (plusBubbleDrawable != null) {
-            plusBubbleDrawable.setAlpha(alpha);
-        }
+
     }
 
     private void checkDrawableBounds() {
@@ -406,7 +382,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
             final int y = (int) event.getY();
 
             captured = blurredBackgroundDrawable != null && blurredBackgroundDrawable.getAlpha() == 255 && blurredBackgroundDrawable.getBounds().contains(x, y)
-                || (iosSplitPlusVisible && plusBubbleDrawable != null && plusBubbleDrawable.getAlpha() == 255 && plusBubbleDrawable.getBounds().contains(x, y))
                 || underKeyboardBackgroundDrawable != null && underKeyboardBackgroundDrawable.getBounds().contains(x, y);
 
         }
@@ -416,4 +391,50 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         return captured;
     }
+
+    /** Cherrygram start */
+    private final Rect tmpRect2 = new Rect();
+
+    public BlurredBackgroundDrawable leftBubbleDrawable;
+    public BlurredBackgroundDrawable rightBubbleDrawable;
+
+    private final int BUBBLE_BUTTON_SIZE = dp(44);
+    private int sideBubblesAlpha = 255;
+
+    public void setLeftBubbleDrawable(BlurredBackgroundDrawable drawable) {
+        leftBubbleDrawable = drawable;
+        leftBubbleDrawable.setRadius(dp(22));
+    }
+
+    public void setRightBubbleDrawable(BlurredBackgroundDrawable drawable) {
+        rightBubbleDrawable = drawable;
+        rightBubbleDrawable.setRadius(dp(22));
+    }
+
+    private int leftBubbleLeft, leftBubbleRight;
+    private int rightBubbleLeft, rightBubbleRight;
+    private boolean leftBubbleSet, rightBubbleSet;
+
+    public void setLeftBubbleBounds(int left, int right) {
+        leftBubbleLeft = left;
+        leftBubbleRight = right;
+        leftBubbleSet = true;
+        invalidate();
+    }
+
+    public void setRightBubbleBounds(int left, int right) {
+        rightBubbleLeft = left;
+        rightBubbleRight = right;
+        rightBubbleSet = true;
+        invalidate();
+    }
+
+    public void setSideBubblesAlpha(int alpha) {
+        if (sideBubblesAlpha != alpha) {
+            sideBubblesAlpha = alpha;
+            invalidate();
+        }
+    }
+    /** Cherrygram finish */
+
 }
